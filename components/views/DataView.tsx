@@ -10,7 +10,7 @@ export default function DataView() {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <DataTools transactions={s.tx} accounts={s.accounts} hasSamples={s.hasSamples} synced={!!cloud.user} onImport={s.addManyTx} onClear={s.clearAll} />
+      <DataTools transactions={s.tx} accounts={s.accounts} hasSamples={s.hasSamples} synced={!!cloud.user} store={s} onImportBundle={s.importBundle} onImport={s.addManyTx} onClear={s.clearAll} />
       {!cloud.user && (
         <Card title="Dữ liệu mẫu" icon="database" color={4}>
           <p className="mb-3 text-[13px] text-muted">Dữ liệu mẫu giúp bạn xem thử biểu đồ và báo cáo. Bạn có thể nạp lại bất cứ lúc nào (thay thế toàn bộ giao dịch và mục tiêu hiện có).</p>

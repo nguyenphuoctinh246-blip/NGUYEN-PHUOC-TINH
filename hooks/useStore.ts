@@ -6,6 +6,7 @@ import { DEFAULT_CATEGORIES, setCategories } from "@/lib/categories";
 import { DEFAULT_ACCOUNTS } from "@/lib/accounts";
 import { loadStore, sampleStore, saveStore } from "@/lib/storage";
 import { applyChange } from "@/lib/cloud/apply";
+import { mergeBundle, type Bundle } from "@/lib/exchange";
 import type { RemoteChange } from "@/lib/cloud/engine";
 
 const EMPTY: Store = { tx: [], accounts: DEFAULT_ACCOUNTS, budgets: {}, goals: [], categories: DEFAULT_CATEGORIES };
@@ -87,6 +88,13 @@ export function useStore() {
     categories: [...s.categories, ...DEFAULT_CATEGORIES.filter((d) => !s.categories.some((c) => c.id === d.id))],
   })), []);
 
+  /** Nhập bản sao lưu toàn bộ: chỉ thêm mục chưa có, không ghi đè, không nhân đôi */
+  const importBundle = useCallback((b: Bundle) => {
+    const r = mergeBundle(ref.current, b);
+    commit(() => ({ ...r.store, tx: r.store.tx, goals: r.store.goals }));
+    return r.added;
+  }, [commit]);
+
   const clearSamples = useCallback(() => commit((s) => dropSamples(s)), []);
   const clearAll = useCallback(() => commit((s) => ({ ...s, tx: [], goals: [] })), []);
   const restoreSamples = useCallback(() => commit(() => sampleStore()), [commit]);
@@ -97,7 +105,7 @@ export function useStore() {
   const applyRemote = useCallback((c: RemoteChange) => commit((s) => applyChange(s, c)), [commit]);
   const resetLocal = useCallback(() => commit(() => sampleStore()), [commit]);
 
-  return { ...store, ready, getStore, replaceAll, applyRemote, resetLocal, hasSamples, addTx, addManyTx, updateTx, removeTx, setBudget, saveAccount, removeAccount, saveGoal, removeGoal, saveCategory, removeCategory, restoreDefaultCategories, clearSamples, clearAll, restoreSamples };
+  return { ...store, ready, getStore, replaceAll, applyRemote, resetLocal, hasSamples, addTx, addManyTx, importBundle, updateTx, removeTx, setBudget, saveAccount, removeAccount, saveGoal, removeGoal, saveCategory, removeCategory, restoreDefaultCategories, clearSamples, clearAll, restoreSamples };
 }
 
 export type StoreApi = ReturnType<typeof useStore>;

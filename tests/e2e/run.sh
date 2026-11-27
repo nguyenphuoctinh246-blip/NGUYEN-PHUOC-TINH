@@ -27,4 +27,5 @@ reset_db
 pkill -f tests/e2e/mock-supabase || true; sleep 0.5; MOCK_LEGACY=1 node tests/e2e/mock-supabase.cjs > /tmp/mock.log 2>&1 &
 sleep 1; node tests/e2e/schema-help.cjs
 reset_db; node tests/e2e/quick-connect.cjs
+node tests/e2e/backup-restore.cjs
 pkill -f tests/e2e/mock-supabase || true; pkill -f "next-server" || true; pkill -f "next start" || true

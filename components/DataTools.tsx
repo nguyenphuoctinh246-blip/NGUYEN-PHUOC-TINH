@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Account, Transaction } from "@/lib/types";
+import type { Account, Store, Transaction } from "@/lib/types";
 import { downloadFile } from "@/lib/download";
-import { parseCsv, parseJson, toCsv } from "@/lib/exchange";
+import { parseBundle, parseCsv, parseJson, toBundleJson, toCsv, type Bundle } from "@/lib/exchange";
 import { isoDate } from "@/lib/format";
 
 type Msg = { kind: "ok" | "err"; text: string } | null;
@@ -13,6 +13,8 @@ export default function DataTools({
   accounts,
   hasSamples,
   synced = false,
+  store,
+  onImportBundle,
   onImport,
   onClear,
 }: {
@@ -21,6 +23,9 @@ export default function DataTools({
   hasSamples: boolean;
   /** đang đăng nhập đồng bộ: thay đổi áp dụng cho mọi thiết bị */
   synced?: boolean;
+  /** toàn bộ dữ liệu, dùng cho sao lưu toàn bộ */
+  store: Store;
+  onImportBundle: (b: Bundle) => { tx: number; accounts: number; categories: number; goals: number; budgets: number };
   onImport: (items: Transaction[]) => void;
   onClear: () => void;
 }) {
@@ -36,8 +41,8 @@ export default function DataTools({
   }
 
   function exportJson() {
-    downloadFile(`chi-tieu-${stamp}.json`, JSON.stringify(real, null, 2), "application/json");
-    setMsg({ kind: "ok", text: `Đã tạo bản sao lưu ${real.length} giao dịch.` });
+    downloadFile(`chi-tieu-sao-luu-${stamp}.json`, toBundleJson(store), "application/json");
+    setMsg({ kind: "ok", text: `Đã tạo bản sao lưu toàn bộ: ${real.length} giao dịch, ${store.accounts.length} tài khoản, ${store.categories.length} danh mục, ${store.goals.filter((g) => !g.isSample).length} mục tiêu và ngân sách.` });
   }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -47,6 +52,12 @@ export default function DataTools({
     try {
       const text = await file.text();
       const isJson = file.name.toLowerCase().endsWith(".json");
+      const bundle = isJson ? parseBundle(text) : null;
+      if (bundle) {
+        const a = onImportBundle(bundle);
+        setMsg({ kind: "ok", text: `Đã nhập bản sao lưu toàn bộ: thêm ${a.tx} giao dịch, ${a.accounts} tài khoản, ${a.categories} danh mục, ${a.goals} mục tiêu, ${a.budgets} hạn mức ngân sách. Mục đã có sẵn được giữ nguyên.` });
+        return;
+      }
       const { items, skipped } = isJson ? parseJson(text, accounts) : parseCsv(text, accounts);
       if (items.length === 0) {
         setMsg({ kind: "err", text: "Không có dòng hợp lệ nào trong file. Hãy dùng đúng mẫu: Ngày; Loại; Danh mục; Số tiền; Ghi chú." });
@@ -79,7 +90,7 @@ export default function DataTools({
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btn} onClick={exportCsv} disabled={real.length === 0}>Xuất Excel (.csv)</button>
-        <button type="button" className={btn} onClick={exportJson} disabled={real.length === 0}>Sao lưu (.json)</button>
+        <button type="button" className={btn} onClick={exportJson} disabled={real.length === 0 && store.goals.length === 0}>Sao lưu toàn bộ (.json)</button>
         <button type="button" className={btn} onClick={() => fileRef.current?.click()}>Nhập từ file</button>
         <button type="button" className={btn} onClick={downloadTemplate}>Tải file mẫu</button>
         <input ref={fileRef} type="file" accept=".csv,.json,text/csv,application/json" onChange={onFile} className="hidden" aria-label="Chọn file để nhập" />

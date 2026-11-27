@@ -107,3 +107,60 @@ export function parseJson(text: string, accounts: Account[] = []): ImportResult 
   }
   return { items, skipped };
 }
+
+// ---------- Sao lưu toàn bộ (giao dịch + danh mục + tài khoản + ngân sách + mục tiêu) ----------
+import type { Category, Goal, Store } from "./types";
+
+export const BACKUP_FORMAT = "chitieu-backup";
+
+export interface Bundle { tx: Transaction[]; accounts: Account[]; categories: Category[]; budgets: Record<string, number>; goals: Goal[] }
+
+export function toBundleJson(s: Store): string {
+  const bundle = {
+    format: BACKUP_FORMAT,
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    tx: s.tx.filter((t) => !t.isSample).map((t) => ({ id: t.id, type: t.type, amount: t.amount, category: t.category, date: t.date, note: t.note, account: t.account, payee: t.payee, tags: t.tags })),
+    accounts: s.accounts,
+    categories: s.categories,
+    budgets: s.budgets,
+    goals: s.goals.filter((g) => !g.isSample),
+  };
+  return JSON.stringify(bundle, null, 2);
+}
+
+/** Trả về null nếu file không phải bản sao lưu toàn bộ (khi đó dùng cách nhập giao dịch cũ) */
+export function parseBundle(text: string): Bundle | null {
+  let d: unknown;
+  try { d = JSON.parse(text); } catch { return null; }
+  if (!d || typeof d !== "object" || (d as { format?: string }).format !== BACKUP_FORMAT) return null;
+  const o = d as Record<string, unknown>;
+  const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  const tx = arr<Transaction>(o.tx).filter((t) => t && (t.type === "income" || t.type === "expense") && Number(t.amount) >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(String(t.date)) && t.id)
+    .map((t) => ({ id: String(t.id), type: t.type, amount: Math.round(Number(t.amount)), category: String(t.category ?? ""), date: String(t.date), note: String(t.note ?? ""), account: String(t.account ?? ""), payee: String(t.payee ?? ""), tags: Array.isArray(t.tags) ? t.tags.map(String) : [] }));
+  const budgets: Record<string, number> = {};
+  if (o.budgets && typeof o.budgets === "object") for (const [k, v] of Object.entries(o.budgets as Record<string, unknown>)) if (Number(v) > 0) budgets[k] = Number(v);
+  return {
+    tx,
+    accounts: arr<Account>(o.accounts).filter((a) => a && a.id && a.name),
+    categories: arr<Category>(o.categories).filter((c) => c && c.id && c.label && (c.type === "income" || c.type === "expense")),
+    budgets,
+    goals: arr<Goal>(o.goals).filter((g) => g && g.id && g.name && Number(g.target) > 0),
+  };
+}
+
+/**
+ * Gộp bản sao lưu vào dữ liệu hiện có mà KHÔNG ghi đè và KHÔNG nhân đôi:
+ * mục nào đã có (trùng mã) thì giữ nguyên bản hiện tại, chỉ thêm mục mới.
+ */
+export function mergeBundle(s: Store, b: Bundle): { store: Store; added: { tx: number; accounts: number; categories: number; goals: number; budgets: number } } {
+  const base: Store = { ...s, tx: s.tx.filter((t) => !t.isSample), goals: s.goals.filter((g) => !g.isSample) };
+  const addNew = <T extends { id: string }>(cur: T[], inc: T[]) => { const have = new Set(cur.map((x) => x.id)); const fresh = inc.filter((x) => !have.has(x.id)); return { list: [...cur, ...fresh], n: fresh.length }; };
+  const tx = addNew(base.tx, b.tx);
+  const acc = addNew(base.accounts, b.accounts);
+  const cat = addNew(base.categories, b.categories);
+  const goals = addNew(base.goals, b.goals);
+  const budgets = { ...b.budgets, ...base.budgets }; // ngân sách đã đặt trên máy này được ưu tiên
+  const newBudgets = Object.keys(budgets).filter((k) => !(k in base.budgets)).length;
+  return { store: { tx: tx.list, accounts: acc.list, categories: cat.list, goals: goals.list, budgets }, added: { tx: tx.n, accounts: acc.n, categories: cat.n, goals: goals.n, budgets: newBudgets } };
+}

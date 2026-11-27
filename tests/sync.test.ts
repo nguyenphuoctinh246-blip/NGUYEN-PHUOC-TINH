@@ -1,5 +1,6 @@
 import { SyncEngine, emptyStore, type Handlers, type Snapshot, type SyncInfo } from "../lib/cloud/engine";
 import { applyChange } from "../lib/cloud/apply";
+import { mergeBundle, parseBundle, toBundleJson } from "../lib/exchange";
 import type { Store, Transaction } from "../lib/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -254,6 +255,22 @@ const tx = (id: string, amount: number, extra: Partial<Transaction> = {}): Trans
   const ro = await RO.engine.probe();
   ok(ro.some((x) => !x.ok && /không có quyền ghi/.test(x.detail ?? "")), "thiết bị không có quyền ghi được báo rõ lý do");
   PR.engine.stop(); RO.engine.stop();
+
+  console.log("14. Sao lưu toàn bộ và nhập lại (chuyển số liệu từ máy này sang tài khoản khác)");
+  const src: Store = { ...emptyStore(), tx: [tx("bk1", 1000, { payee: "Cửa hàng", tags: ["a"] }), tx("bk2", 2000), { ...tx("smp", 9), isSample: true }],
+    goals: [{ id: "g1", name: "Du lịch", target: 10000, saved: 2500, deadline: "" }], budgets: { an_uong: 500 },
+    categories: [...emptyStore().categories, { id: "cat_x", label: "Thú cưng", icon: "🐶", type: "expense", color: 10 }] };
+  const bundle = parseBundle(toBundleJson(src))!;
+  ok(!!bundle && bundle.tx.length === 2, "bản sao lưu đọc lại được và bỏ dữ liệu mẫu");
+  ok(parseBundle(JSON.stringify([tx("old", 1)])) === null, "file JSON kiểu cũ (chỉ giao dịch) không bị nhầm là sao lưu toàn bộ");
+  const dst: Store = { ...emptyStore(), tx: [tx("bk1", 1000)], budgets: { di_lai: 99 } };
+  const m1 = mergeBundle(dst, bundle);
+  ok(m1.store.tx.length === 2 && m1.added.tx === 1, "giao dịch đã có (trùng mã) không bị nhân đôi, chỉ thêm giao dịch mới");
+  ok(m1.store.categories.some((c) => c.id === "cat_x") && m1.added.categories === 1, "danh mục tự tạo được khôi phục");
+  ok(m1.store.goals.length === 1 && m1.store.goals[0].saved === 2500, "mục tiêu tiết kiệm được khôi phục kèm số đã dành");
+  ok(m1.store.budgets.an_uong === 500 && m1.store.budgets.di_lai === 99, "ngân sách được gộp, mức đã đặt trên máy đích được giữ");
+  const m2 = mergeBundle(m1.store, bundle);
+  ok(m2.added.tx === 0 && m2.added.goals === 0 && m2.added.categories === 0 && m2.store.tx.length === 2, "nhập lại lần nữa không tạo bản trùng");
 
   A.engine.stop(); B.engine.stop(); C.engine.stop(); D.engine.stop();
   console.log(failures ? `\n${failures} kiểm thử THẤT BẠI` : "\nTất cả kiểm thử đạt");
