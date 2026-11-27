@@ -68,6 +68,12 @@ async function until(fn, ms = 25000, step = 500) { const t = Date.now(); while (
   const labels = await navLabels(M);
   ok(labels.some((x) => x.includes('Giao dịch')) && !labels.some((x) => /Danh mục|Ngân sách|Thành viên|Tài khoản|Dữ liệu|Mục tiêu/.test(x)), `tài khoản con chỉ thấy: ${labels.join(', ')}`);
 
+  console.log('3b. Tài khoản con chạy thử đồng bộ');
+  await nav(M, 'Đồng bộ'); await sleep(500);
+  await M.click('button:has-text("Chạy thử đồng bộ")');
+  ok(await until(async () => (await body(M)).includes('Xóa dòng thử'), 15000), 'phép thử chạy xong trên tài khoản con');
+  const mt = await body(M);
+  ok(mt.includes('Tài khoản con "Bé An"') && mt.includes('✓ Ghi thử một dòng lên máy chủ') && !mt.includes('✗ '), 'tài khoản con ghi được vào kho của chủ, không bước nào lỗi');
   console.log('4. Tài khoản con nhập số liệu: chủ thấy kèm tên người nhập');
   await nav(M, 'Giao dịch');
   ok(!(await body(M)).includes('Của chủ'), 'tài khoản con (chỉ phần mình nhập) không thấy giao dịch của chủ');

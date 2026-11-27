@@ -8,7 +8,7 @@ import {
   approveDevice, createRecoveryCodes, denyDevice, deviceIdentity, forgetDevice, listDevices, myDevice,
   registerDevice, revokeDevice, useRecoveryCode, type DeviceInfo,
 } from "@/lib/cloud/device";
-import { SyncEngine, type Snapshot, type SyncInfo, type VerifyRow } from "@/lib/cloud/engine";
+import { SyncEngine, type ProbeStep, type Snapshot, type SyncInfo, type VerifyRow } from "@/lib/cloud/engine";
 import { toLoginEmail } from "@/lib/cloud/username";
 import {
   createInvite, joinWorkspace, listInvites, myWorkspace, removeMember, revokeInvite, updateMember, workspacePeople,
@@ -67,6 +67,8 @@ export function useCloud(s: StoreApi) {
   const engine = useRef<SyncEngine | null>(null);
   const sRef = useRef(s);
   sRef.current = s;
+  const infoRef = useRef<SyncInfo>(IDLE);
+  infoRef.current = info;
 
   // Đọc cấu hình kết nối (biến môi trường, hoặc cấu hình đã nhập/nhận qua link #ket-noi=...)
   useEffect(() => {
@@ -297,6 +299,24 @@ export function useCloud(s: StoreApi) {
     return r;
   }, []);
   const dismissRecovery = useCallback(() => setRecovery(null), []);
+  /** Chạy thử đồng bộ từng bước và trả về kết quả dễ đọc */
+  const selfTest = useCallback(async (): Promise<ProbeStep[]> => {
+    const db = getCloud();
+    const steps: ProbeStep[] = [];
+    if (!db || !uid) return [{ label: "Đăng nhập", ok: false, detail: "Thiết bị này chưa đăng nhập đồng bộ nên dữ liệu chỉ nằm trên máy này." }];
+    steps.push({ label: "Đã đăng nhập", ok: true, detail: `mã tài khoản ${uid.slice(0, 6)}` });
+    try {
+      const m = await myDevice(db);
+      steps.push({ label: "Thiết bị đã được duyệt", ok: m.status === "approved", detail: m.status === "approved" ? undefined : `trạng thái: ${m.status}. Cần nhập mã 6 số trên thiết bị đã duyệt.` });
+      const w = await myWorkspace(db, uid);
+      steps.push({ label: "Kho dữ liệu", ok: true, detail: w.role === "owner" ? "Bạn là chủ tài khoản" : `Tài khoản con "${w.name}" (${w.canViewAll ? "xem tất cả" : "chỉ xem phần mình nhập"})${w.workspaceId === uid ? "" : ", kho của chủ " + w.workspaceId.slice(0, 6)}` });
+    } catch (e) { steps.push({ label: "Kiểm tra thiết bị và kho dữ liệu", ok: false, detail: errMsg(e) }); }
+    if (engine.current) steps.push(...(await engine.current.probe()));
+    else steps.push({ label: "Bộ đồng bộ", ok: false, detail: "Chưa khởi động (thiết bị chưa được duyệt hoặc đang tải)." });
+    const i = infoRef.current;
+    steps.push({ label: "Thay đổi chờ gửi", ok: i.pending === 0, detail: i.pending ? `${i.pending} thay đổi chưa gửi${i.message ? ": " + i.message : ""}` : "Không có" });
+    return steps;
+  }, [uid]);
   /** Kiểm tra lại xem cơ sở dữ liệu đã có tính năng tài khoản con chưa; nếu có thì cập nhật trạng thái */
   const checkSchema = useCallback(async () => {
     const db = getCloud(); if (!db || !uid) return false;
@@ -347,7 +367,7 @@ export function useCloud(s: StoreApi) {
     signIn, signUp, signUpWithInvite, signOut, syncNow, verify, reload,
     device, devices, pendingDevices: devices.filter((d) => d.status === "pending"), refreshDevices,
     pendingConnect, acceptConnect, declineConnect,
-    checkSchema, notice, dismissNotice: () => setNotice(""), workspace, people, invites, authorName, makeInvite, dropInvite, editMember, dropMember, joinWithCode, refreshPeople,
+    selfTest, checkSchema, notice, dismissNotice: () => setNotice(""), workspace, people, invites, authorName, makeInvite, dropInvite, editMember, dropMember, joinWithCode, refreshPeople,
     approve, deny, revoke, recovery, newRecoveryCodes, dismissRecovery, submitRecovery,
   };
 }

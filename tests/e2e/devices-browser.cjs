@@ -88,6 +88,11 @@ async function until(fn, ms = 20000, step = 400) { const t = Date.now(); while (
   ok(dAcc === pAcc && /mã [0-9a-f]{6}/.test(dAcc), `mã tài khoản hai máy giống nhau (${dAcc})`);
   ok(dHost === pHost, `hai máy cùng máy chủ (${dHost})`);
   ok((await field(P, 'Thiết bị')).includes('đã được duyệt'), 'điện thoại báo thiết bị đã được duyệt');
+  console.log('5b2. Chạy thử đồng bộ trên điện thoại: ghi thử, đọc lại, xóa');
+  await P.click('button:has-text("Chạy thử đồng bộ")');
+  ok(await until(async () => (await body(P)).includes('Xóa dòng thử'), 15000), 'phép thử chạy xong trên điện thoại');
+  const pt = await body(P);
+  ok(pt.includes('✓ Ghi thử một dòng lên máy chủ') && pt.includes('✓ Đọc lại dòng vừa ghi') && !pt.includes('✗ '), 'điện thoại ghi được lên máy chủ, đọc lại được, không bước nào lỗi');
   console.log('5c. Nhập trên máy tính, điện thoại tự thấy trong vài giây (không bấm gì)');
   await nav(D, 'Giao dịch'); await add(D, 33000, 'Chiều ngược lại');
   await nav(P, 'Giao dịch');

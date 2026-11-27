@@ -242,6 +242,19 @@ const tx = (id: string, amount: number, extra: Partial<Transaction> = {}): Trans
   ok((srv.table("settings").get("ws-1|budgets")?.budgets as Record<string, number>)?.an_uong === 100, "tài khoản con KHÔNG đẩy được thay đổi ngân sách lên");
   OWN.engine.stop(); KID.engine.stop();
 
+  console.log("13. Phép thử đồng bộ thật (ghi thử, đọc lại, xóa) và không làm lộ dòng thử");
+  const PR = new Device("PR", srv, "ws-probe", { ...emptyStore(), tx: [tx("p0", 5)] });
+  await PR.engine.start("merge");
+  const steps = await PR.engine.probe();
+  ok(steps.length === 4 && steps.every((x) => x.ok), "phép thử đạt đủ 4 bước: " + steps.map((x) => x.label).join(" > "));
+  ok(![...srv.table("transactions").keys()].some((k) => k.includes("|probe-")), "dòng thử đã được xóa khỏi máy chủ");
+  ok(!PR.store.tx.some((x) => x.id.startsWith("probe-")), "dòng thử không hiện trong dữ liệu của người dùng");
+  const RO = new Device("RO", srv, "ws-probe", emptyStore(), []);
+  await RO.engine.start("account");
+  const ro = await RO.engine.probe();
+  ok(ro.some((x) => !x.ok && /không có quyền ghi/.test(x.detail ?? "")), "thiết bị không có quyền ghi được báo rõ lý do");
+  PR.engine.stop(); RO.engine.stop();
+
   A.engine.stop(); B.engine.stop(); C.engine.stop(); D.engine.stop();
   console.log(failures ? `\n${failures} kiểm thử THẤT BẠI` : "\nTất cả kiểm thử đạt");
   process.exit(failures ? 1 : 0);

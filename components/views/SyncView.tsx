@@ -104,6 +104,9 @@ function Signed() {
   const [forget, setForget] = useState(false);
   const link = typeof window === "undefined" ? "" : window.location.href.split("#")[0];
   const [reportCopied, setReportCopied] = useState(false);
+  const [probe, setProbe] = useState<{ label: string; ok: boolean; detail?: string }[] | null>(null);
+  const [probing, setProbing] = useState(false);
+  async function runProbe() { setProbing(true); setProbe(null); try { setProbe(await cloud.selfTest()); await cloud.syncNow(); } finally { setProbing(false); } }
   const cfgNow = typeof window === "undefined" ? null : getCloudConfig();
   const host = (() => { try { return cfgNow ? new URL(cfgNow.url).host : "–"; } catch { return cfgNow?.url ?? "–"; } })();
   const localTx = s.tx.filter((t) => !t.isSample).length;
@@ -120,7 +123,7 @@ function Signed() {
     ...(rows ? rows.map((r): [string, string] => [`Trên tài khoản · ${r.label}`, `${r.remote} (máy này ${r.local})${r.onlyLocal || r.onlyRemote || r.different ? " · LỆCH" : ""}`]) : []),
   ];
   async function copyReport() {
-    const text = ["BÁO CÁO CHẨN ĐOÁN ĐỒNG BỘ", ...diag.map(([k, v]) => `${k}: ${v}`), `Trạng thái: ${statusText}`, info.message ? `Thông báo: ${info.message}` : ""].filter(Boolean).join("\n");
+    const text = ["BÁO CÁO CHẨN ĐOÁN ĐỒNG BỘ", ...diag.map(([k, v]) => `${k}: ${v}`), `Trạng thái: ${statusText}`, info.message ? `Thông báo: ${info.message}` : "", ...(probe ? ["PHÉP THỬ ĐỒNG BỘ", ...probe.map((x) => `${x.ok ? "ĐẠT" : "LỖI"} · ${x.label}${x.detail ? " — " + x.detail : ""}`)] : [])].filter(Boolean).join("\n");
     try { await navigator.clipboard.writeText(text); setReportCopied(true); setTimeout(() => setReportCopied(false), 1800); } catch { /* tự chép */ }
   }
 
@@ -169,6 +172,19 @@ function Signed() {
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
             {diag.map(([k, v]) => (<Fragment key={k}><dt className="text-muted">{k}</dt><dd className="m-0 min-w-0 font-medium break-words">{v}</dd></Fragment>))}
           </dl>
+          <div className="mt-3">
+            <Button variant="primary" onClick={() => void runProbe()} disabled={probing}>{probing ? "Đang thử…" : "Chạy thử đồng bộ"}</Button>
+            <span className="ml-2 text-xs text-muted">Ghi thử một dòng lên máy chủ rồi xóa, để biết bước nào bị chặn.</span>
+          </div>
+          {probe && (
+            <ul className="m-0 mt-3 flex list-none flex-col gap-1.5 p-0" aria-live="polite">
+              {probe.map((x) => (
+                <li key={x.label} className={`rounded-lg px-3 py-2 text-[13px] ${x.ok ? "bg-income-soft text-income" : "bg-expense-soft text-expense"}`}>
+                  <b>{x.ok ? "✓ " : "✗ "}{x.label}</b>{x.detail && <span className="opacity-90"> · {x.detail}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="mt-3 mb-0 rounded-lg bg-surface-alt px-3 py-2 text-xs leading-relaxed text-fg-2"><b>Hai thiết bị cùng một nguồn dữ liệu</b> khi Máy chủ và Mã tài khoản ở hai máy giống hệt nhau. Nếu khác, một máy đang dùng dự án hoặc tài khoản khác.</p>
         </Card>
         <Card title="Dùng trên thiết bị khác" icon="list" color={7}>

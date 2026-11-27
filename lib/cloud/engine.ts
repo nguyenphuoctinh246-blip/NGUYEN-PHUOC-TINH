@@ -35,6 +35,8 @@ const PAGE = 1000;
 
 export const emptyStore = (): Store => ({ tx: [], accounts: DEFAULT_ACCOUNTS, budgets: {}, goals: [], categories: DEFAULT_CATEGORIES });
 
+export interface ProbeStep { label: string; ok: boolean; detail?: string }
+const PROBE_PREFIX = "probe-";
 export interface VerifyRow { table: string; label: string; local: number; remote: number; onlyLocal: number; onlyRemote: number; different: number }
 
 /**
@@ -74,7 +76,7 @@ export class SyncEngine {
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await this.db.from(table).select("*").eq("user_id", this.uid).range(from, from + PAGE - 1);
       if (error) throw error;
-      out.push(...((data ?? []) as Row[]));
+      out.push(...((data ?? []) as Row[]).filter((r) => !String(r.id ?? "").startsWith(PROBE_PREFIX)));
       if (!data || data.length < PAGE) break;
     }
     return out;
@@ -338,6 +340,7 @@ export class SyncEngine {
     }
     const row = p.new;
     if (!row || (row.user_id && row.user_id !== this.uid)) return;
+    if (String(row.id ?? "").startsWith(PROBE_PREFIX)) return; // dòng thử đồng bộ, không hiện cho người dùng
     if (table === "settings") {
       const budgets = fromRow.budgets(row);
       const k = hrow(toRow.settings(budgets));
@@ -353,6 +356,43 @@ export class SyncEngine {
     this.snap[table].set(record.id, k);
     this.schedulePersist();
     this.h.applyRemote({ table, kind: "upsert", record });
+  }
+
+  // ---------- thử đồng bộ thật ----------
+  /**
+   * Ghi thử một dòng lên máy chủ, đọc lại rồi xóa, để biết chính xác bước nào bị chặn
+   * (quyền ghi, thiết bị chưa duyệt, mạng...). Dòng thử có mã bắt đầu bằng "probe-" và bị bỏ qua khi đồng bộ.
+   */
+  async probe(): Promise<ProbeStep[]> {
+    const steps: ProbeStep[] = [];
+    const why = (e: { message?: string; code?: string } | null) => {
+      const m = e?.message ?? "";
+      if (/row-level security|42501|permission denied/i.test(m + (e?.code ?? ""))) return "Bị máy chủ chặn: thiết bị chưa được duyệt hoặc tài khoản không đủ quyền ghi.";
+      if (/fetch|network|Failed to/i.test(m)) return "Không kết nối được máy chủ (mạng yếu hoặc bị chặn).";
+      return m || "Lỗi không xác định.";
+    };
+    const id = PROBE_PREFIX + Math.random().toString(36).slice(2, 10);
+    const t0 = Date.now();
+    try {
+      const r = await this.db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", this.uid);
+      steps.push(r.error ? { label: "Đọc dữ liệu từ máy chủ", ok: false, detail: why(r.error) } : { label: "Đọc dữ liệu từ máy chủ", ok: true, detail: `${r.count ?? 0} giao dịch trên máy chủ` });
+    } catch (e) { steps.push({ label: "Đọc dữ liệu từ máy chủ", ok: false, detail: why(e as { message?: string }) }); return steps; }
+    if (!this.writable.has("transactions")) { steps.push({ label: "Ghi thử", ok: false, detail: "Thiết bị này không có quyền ghi giao dịch." }); return steps; }
+    try {
+      const w = await this.db.from("transactions").upsert([{ id, user_id: this.uid, type: "expense", amount: 1, category: "chi_khac", date: "2000-01-01", note: "thu dong bo", account: "", payee: "", tags: [], updated_at: new Date().toISOString() }], { onConflict: "user_id,id" });
+      if (w.error) { steps.push({ label: "Ghi thử một dòng lên máy chủ", ok: false, detail: why(w.error) }); return steps; }
+      steps.push({ label: "Ghi thử một dòng lên máy chủ", ok: true, detail: `${Date.now() - t0} ms` });
+    } catch (e) { steps.push({ label: "Ghi thử một dòng lên máy chủ", ok: false, detail: why(e as { message?: string }) }); return steps; }
+    try {
+      const rd = await this.db.from("transactions").select("id").eq("user_id", this.uid).eq("id", id);
+      const found = !rd.error && (rd.data?.length ?? 0) === 1;
+      steps.push({ label: "Đọc lại dòng vừa ghi", ok: found, detail: found ? "Máy chủ đã ghi nhận" : rd.error ? why(rd.error) : "Ghi được nhưng không đọc lại được (quyền xem bị giới hạn)." });
+    } catch (e) { steps.push({ label: "Đọc lại dòng vừa ghi", ok: false, detail: why(e as { message?: string }) }); }
+    try {
+      const d = await this.db.from("transactions").delete().eq("user_id", this.uid).eq("id", id);
+      steps.push(d.error ? { label: "Xóa dòng thử", ok: false, detail: why(d.error) } : { label: "Xóa dòng thử", ok: true });
+    } catch (e) { steps.push({ label: "Xóa dòng thử", ok: false, detail: why(e as { message?: string }) }); }
+    return steps;
   }
 
   // ---------- kiểm tra ----------
