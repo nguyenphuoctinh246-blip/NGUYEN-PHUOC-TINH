@@ -196,6 +196,8 @@ function Signed() {
         </Card>
       </div>
 
+      <PasswordCard />
+
       <DevicesCard />
 
       <ShareCard />
@@ -234,6 +236,32 @@ function Signed() {
         )}
       </Card>
     </div>
+  );
+}
+
+function PasswordCard() {
+  const { cloud } = useApp();
+  const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setMsg(null);
+    if (pw.length < 6) return setMsg({ ok: false, text: "Mật khẩu cần tối thiểu 6 ký tự." });
+    if (pw !== pw2) return setMsg({ ok: false, text: "Hai lần nhập mật khẩu chưa giống nhau." });
+    setBusy(true);
+    try { await cloud.changePassword(pw); setPw(""); setPw2(""); setMsg({ ok: true, text: "Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới." }); }
+    catch (e2) { setMsg({ ok: false, text: e2 instanceof Error ? e2.message : "Không đổi được mật khẩu." }); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Card title="Đổi mật khẩu" icon="user" color={7}>
+      <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Mật khẩu mới" htmlFor="pw-new"><input id="pw-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" className="input-field" /></Field>
+        <Field label="Nhập lại mật khẩu mới" htmlFor="pw-new2"><input id="pw-new2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" className="input-field" /></Field>
+        {msg && <p role={msg.ok ? "status" : "alert"} className={`m-0 rounded-lg px-3 py-2 text-[13px] sm:col-span-2 ${msg.ok ? "bg-income-soft" : "bg-expense-soft text-expense"}`}>{msg.text}</p>}
+        <div className="sm:col-span-2"><Button variant="primary" type="submit" disabled={busy}>Đổi mật khẩu</Button></div>
+      </form>
+    </Card>
   );
 }
 

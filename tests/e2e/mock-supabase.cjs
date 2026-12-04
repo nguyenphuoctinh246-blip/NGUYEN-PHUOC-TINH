@@ -12,10 +12,10 @@ const tokens = new Map();
 const log = [];
 const TABLES = new Set(['transactions', 'accounts', 'goals', 'categories', 'settings']);
 const FUNCS = new Set(['register_device', 'my_device', 'list_devices', 'approve_device', 'deny_device', 'revoke_device', 'create_recovery_codes', 'use_recovery_code',
-  'my_workspace', 'workspace_people', 'create_invite', 'list_invites', 'revoke_invite', 'join_workspace', 'update_member', 'remove_member']);
+  'my_workspace', 'workspace_people', 'create_invite', 'list_invites', 'revoke_invite', 'join_workspace', 'update_member', 'remove_member', 'reset_member_password']);
 // MOCK_LEGACY=1: giả lập cơ sở dữ liệu CHƯA chạy schema.sql bản mới (thiếu các hàm tài khoản con). Bật/tắt: GET /__legacy?on=1|0
 let legacy = process.env.MOCK_LEGACY === '1';
-const NEW_FUNCS = new Set(['my_workspace', 'workspace_people', 'create_invite', 'list_invites', 'revoke_invite', 'join_workspace', 'update_member', 'remove_member']);
+const NEW_FUNCS = new Set(['my_workspace', 'workspace_people', 'create_invite', 'list_invites', 'revoke_invite', 'join_workspace', 'update_member', 'remove_member', 'reset_member_password']);
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 function session(u) {
@@ -82,6 +82,13 @@ http.createServer((req, res) => {
         const us = [...users.values()].find((x) => x.email === j.email && x.password === j.password);
         return us ? send(200, session(us)) : send(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
       }
+      if (u.pathname === '/auth/v1/user' && req.method === 'PUT') {
+        const c = tokens.get((req.headers.authorization || '').replace('Bearer ', ''));
+        if (!c) return send(401, { msg: 'bad jwt' });
+        if (!j.password || j.password.length < 6) return send(422, { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' });
+        users.get(c.sub).password = j.password;
+        return send(200, { id: c.sub, email: c.email });
+      }
       if (u.pathname === '/auth/v1/user') {
         const c = tokens.get((req.headers.authorization || '').replace('Bearer ', ''));
         return c ? send(200, { id: c.sub, email: c.email }) : send(401, { msg: 'bad jwt' });
@@ -103,6 +110,7 @@ http.createServer((req, res) => {
         const keys = Object.keys(j);
         const sql = `select public.${rpc[1]}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`;
         const r = await asUser(claims || {}, (c) => c.query(sql, keys.map((k) => j[k])), claims ? 'authenticated' : 'anon');
+        if (rpc[1] === 'reset_member_password' && users.has(j.p_member)) users.get(j.p_member).password = j.p_password; // như GoTrue: mật khẩu mới có hiệu lực ngay
         return send(200, r.rows[0].r);
       }
       const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/);

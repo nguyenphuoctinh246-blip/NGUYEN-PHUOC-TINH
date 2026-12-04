@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { getCloud } from "@/lib/cloud/client";
+import { createEphemeralCloud, getCloud } from "@/lib/cloud/client";
 import { clearConnectHash, getCloudConfig, parseConnectHash, saveCloudConfig, shareLink, type CloudConfig } from "@/lib/cloud/config";
 import {
   approveDevice, createRecoveryCodes, denyDevice, deviceIdentity, forgetDevice, listDevices, myDevice,
@@ -11,7 +11,7 @@ import {
 import { SyncEngine, type ProbeStep, type Snapshot, type SyncInfo, type VerifyRow } from "@/lib/cloud/engine";
 import { toLoginEmail } from "@/lib/cloud/username";
 import {
-  createInvite, joinWorkspace, listInvites, myWorkspace, removeMember, revokeInvite, updateMember, workspacePeople,
+  createInvite, joinWorkspace, listInvites, myWorkspace, removeMember, resetMemberPassword, revokeInvite, updateMember, workspacePeople,
   type Invite, type Person, type Workspace,
 } from "@/lib/cloud/workspace";
 import type { StoreApi } from "./useStore";
@@ -339,6 +339,44 @@ export function useCloud(s: StoreApi) {
   const dropInvite = useCallback(async (id: string) => { const db = getCloud(); if (!db) return; await revokeInvite(db, id); await refreshPeople(); }, [refreshPeople]);
   const editMember = useCallback(async (id: string, viewAll: boolean | null, name: string | null) => { const db = getCloud(); if (!db) return; await updateMember(db, id, viewAll, name); await refreshPeople(); }, [refreshPeople]);
   const dropMember = useCallback(async (id: string) => { const db = getCloud(); if (!db) return; await removeMember(db, id); await refreshPeople(); }, [refreshPeople]);
+  /**
+   * Chủ tạo tài khoản thành viên ngay trong ứng dụng (tên đăng nhập + mật khẩu), không cần gửi mã mời.
+   * Cách làm: tạo mã mời, đăng ký tài khoản bằng một máy khách tạm (không đụng phiên của chủ),
+   * rồi dùng mã để đưa tài khoản đó vào nhóm. Lỗi giữa chừng thì thu hồi mã mời.
+   */
+  const createMemberAccount = useCallback(async (displayName: string, login: string, password: string, viewAll: boolean) => {
+    const db = getCloud(); const tmp = createEphemeralCloud();
+    if (!db || !tmp) return { error: "Chưa cấu hình đồng bộ." } as const;
+    let inviteId: string | null = null;
+    try {
+      const inv = await createInvite(db, displayName, viewAll);
+      inviteId = (await listInvites(db)).find((i) => i.name === displayName)?.id ?? null;
+      const { data, error } = await tmp.auth.signUp({ email: toLoginEmail(login), password });
+      if (error) throw new Error(viAuthError(error.message));
+      if (!data.session) throw new Error("Dự án Supabase đang yêu cầu xác nhận email nên chưa tạo được tài khoản bằng tên đăng nhập. Hãy tắt Confirm email (Authentication → Sign In / Providers → Email).");
+      try { await joinWorkspace(tmp, inv.code); }
+      catch (e) { throw new Error(`Đã tạo tài khoản "${login}" nhưng chưa đưa vào nhóm được: ${errMsg(e)} Tên này đã bị chiếm, hãy chọn tên đăng nhập khác.`); }
+      inviteId = null; // mã mời đã dùng xong
+      await refreshPeople();
+      return { ok: true } as const;
+    } catch (e) {
+      if (inviteId) { try { await revokeInvite(db, inviteId); } catch { /* bỏ qua */ } }
+      await refreshPeople();
+      return { error: errMsg(e) } as const;
+    } finally { try { await tmp.auth.signOut(); } catch { /* bỏ qua */ } }
+  }, [refreshPeople]);
+  /** Chủ đặt lại mật khẩu cho thành viên (đăng xuất họ khỏi mọi thiết bị) */
+  const resetPassword = useCallback(async (memberId: string, password: string) => {
+    const db = getCloud(); if (!db) throw new Error("Chưa cấu hình đồng bộ.");
+    await resetMemberPassword(db, memberId, password);
+  }, []);
+  /** Người đang đăng nhập tự đổi mật khẩu của mình */
+  const changePassword = useCallback(async (password: string) => {
+    const db = getCloud(); if (!db) throw new Error("Chưa cấu hình đồng bộ.");
+    if (password.length < 6) throw new Error("Mật khẩu cần tối thiểu 6 ký tự.");
+    const { error } = await db.auth.updateUser({ password });
+    if (error) throw new Error(viAuthError(error.message));
+  }, []);
   /** Nhập mã mời khi đã có tài khoản (chưa có dữ liệu riêng): chuyển sang làm tài khoản con của kho đó */
   const joinWithCode = useCallback(async (code: string) => {
     const db = getCloud(); if (!db) throw new Error("Chưa cấu hình đồng bộ.");
@@ -367,7 +405,7 @@ export function useCloud(s: StoreApi) {
     signIn, signUp, signUpWithInvite, signOut, syncNow, verify, reload,
     device, devices, pendingDevices: devices.filter((d) => d.status === "pending"), refreshDevices,
     pendingConnect, acceptConnect, declineConnect,
-    selfTest, checkSchema, notice, dismissNotice: () => setNotice(""), workspace, people, invites, authorName, makeInvite, dropInvite, editMember, dropMember, joinWithCode, refreshPeople,
+    selfTest, checkSchema, notice, dismissNotice: () => setNotice(""), createMemberAccount, resetPassword, changePassword, workspace, people, invites, authorName, makeInvite, dropInvite, editMember, dropMember, joinWithCode, refreshPeople,
     approve, deny, revoke, recovery, newRecoveryCodes, dismissRecovery, submitRecovery,
   };
 }

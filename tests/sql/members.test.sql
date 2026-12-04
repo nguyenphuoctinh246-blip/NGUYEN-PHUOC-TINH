@@ -140,6 +140,31 @@ begin
   -- 10. Người lạ không đọc được gì của chủ
   perform pg_temp.as_dev(x, sx);
   select count(*) into cnt from public.transactions where user_id = o; perform pg_temp.chk(cnt = 0, '10. người ngoài không thấy dữ liệu của chủ');
+  -- 11. Chủ đặt lại mật khẩu cho thành viên và xem tên đăng nhập của họ
+  perform pg_temp.as_dev(o, so);
+  r := public.workspace_people();
+  perform pg_temp.chk((select count(*) from jsonb_array_elements(r) e where e->>'login' = 'be.an@chitieu.local') = 1, '11. chủ thấy tên đăng nhập của thành viên');
+  failed := false; begin perform public.reset_member_password(m1, '123'); exception when others then failed := true; end;
+  perform pg_temp.chk(failed, '11. mật khẩu quá ngắn (dưới 6 ký tự) bị từ chối');
+  reset role; insert into auth.sessions (user_id) values (m1), (m1);
+  perform pg_temp.as_dev(o, so);
+  perform public.reset_member_password(m1, 'matkhau-moi-123');
+  reset role;
+  perform pg_temp.chk((select extensions.crypt('matkhau-moi-123', encrypted_password) = encrypted_password from auth.users where id = m1), '11. mật khẩu mới được lưu dạng băm bcrypt và khớp khi kiểm tra');
+  perform pg_temp.chk(not (select extensions.crypt('sai-mat-khau', encrypted_password) = encrypted_password from auth.users where id = m1), '11. mật khẩu sai không khớp');
+  perform pg_temp.chk((select encrypted_password like '$2%' from auth.users where id = m1), '11. định dạng băm bcrypt ($2a$) tương thích đăng nhập');
+  select count(*) into cnt from auth.sessions where user_id = m1; perform pg_temp.chk(cnt = 0, '11. thành viên bị đăng xuất khỏi mọi thiết bị sau khi đặt lại');
+  perform pg_temp.as_dev(m1, s1);
+  failed := false; begin perform public.reset_member_password(m1, 'tu-doi-123456'); exception when others then failed := true; end;
+  perform pg_temp.chk(failed, '11. thành viên không tự đặt lại mật khẩu qua hàm của chủ được');
+  r := public.workspace_people();
+  perform pg_temp.chk((select count(*) from jsonb_array_elements(r) e where e->>'login' is not null) = 0, '11. thành viên không thấy tên đăng nhập của người khác');
+  perform pg_temp.as_dev(x, sx);
+  failed := false; begin perform public.reset_member_password(m1, 'ke-la-xam-nhap-1'); exception when others then failed := true; end;
+  perform pg_temp.chk(failed, '11. người ngoài không đặt lại được mật khẩu của thành viên người khác');
+  perform pg_temp.as_dev(o, so);
+  failed := false; begin perform public.reset_member_password(x, 'khong-phai-thanh-vien'); exception when others then failed := true; end;
+  perform pg_temp.chk(failed, '11. chủ không đặt lại được mật khẩu của người không thuộc nhóm mình');
   reset role;
 end $$;
 

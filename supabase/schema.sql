@@ -380,13 +380,14 @@ end $$;
 
 -- Danh sách người trong kho dữ liệu (để hiện tên người nhập). Cờ quyền chỉ chủ tài khoản thấy.
 create or replace function public.workspace_people()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, auth, pg_temp as $$
 declare ow uuid := coalesce(public.member_owner(), auth.uid()); is_owner boolean := public.member_owner() is null;
 begin
   if not public.device_ok() then raise exception 'not_approved'; end if;
-  return jsonb_build_array(jsonb_build_object('id', ow, 'name', 'Chủ tài khoản', 'role', 'owner', 'can_view_all', null, 'joined', null))
+  return jsonb_build_array(jsonb_build_object('id', ow, 'name', 'Chủ tài khoản', 'role', 'owner', 'can_view_all', null, 'joined', null, 'login', null))
     || coalesce((select jsonb_agg(jsonb_build_object('id', m.member_id, 'name', m.display_name, 'role', 'member',
-         'can_view_all', case when is_owner then m.can_view_all end, 'joined', m.created_at) order by m.created_at)
+         'can_view_all', case when is_owner then m.can_view_all end, 'joined', m.created_at,
+         'login', case when is_owner then (select u.email from auth.users u where u.id = m.member_id) end) order by m.created_at)
        from public.workspace_members m where m.owner_id = ow), '[]'::jsonb);
 end $$;
 
@@ -406,12 +407,27 @@ begin
   delete from public.workspace_members where owner_id = auth.uid() and member_id = p_member;
 end $$;
 
+-- Chủ tài khoản đặt lại mật khẩu cho một thành viên của mình (thành viên dùng tên đăng nhập không có email để tự lấy lại).
+-- Đồng thời đăng xuất thành viên khỏi mọi thiết bị. Chỉ tác động tới thành viên thuộc kho dữ liệu của người gọi.
+create or replace function public.reset_member_password(p_member uuid, p_password text)
+returns void language plpgsql security definer set search_path = public, extensions, auth, pg_temp as $$
+declare n int;
+begin
+  if not public.device_ok() or public.member_owner() is not null then raise exception 'not_approved'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'weak_password'; end if;
+  if not exists (select 1 from public.workspace_members where owner_id = auth.uid() and member_id = p_member) then raise exception 'not_your_member'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf', 10)), updated_at = now() where id = p_member;
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'not_your_member'; end if;
+  begin delete from auth.sessions where user_id = p_member; exception when others then null; end;
+end $$;
+
 revoke execute on function public.member_owner(), public.member_can_view_all(), public.my_workspace(), public.create_invite(text, boolean),
   public.list_invites(), public.revoke_invite(uuid), public.join_workspace(text), public.workspace_people(),
-  public.update_member(uuid, boolean, text), public.remove_member(uuid) from public, anon;
+  public.update_member(uuid, boolean, text), public.remove_member(uuid), public.reset_member_password(uuid, text) from public, anon;
 grant execute on function public.member_owner(), public.member_can_view_all(), public.my_workspace(), public.create_invite(text, boolean),
   public.list_invites(), public.revoke_invite(uuid), public.join_workspace(text), public.workspace_people(),
-  public.update_member(uuid, boolean, text), public.remove_member(uuid) to authenticated;
+  public.update_member(uuid, boolean, text), public.remove_member(uuid), public.reset_member_password(uuid, text) to authenticated;
 
 -- Cấp quyền rõ ràng cho người đã đăng nhập (an toàn kể cả khi Supabase không tự cấp), và không cho khách ẩn danh.
 grant usage on schema public to anon, authenticated;
