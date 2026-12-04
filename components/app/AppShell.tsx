@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { isDemoMode } from "@/lib/demo";
 import AppLink from "../AppLink";
 import Icon from "../Icon";
 import ThemeToggle from "../ThemeToggle";
@@ -25,6 +27,8 @@ import DataView from "../views/DataView";
 
 function Shell() {
   const { view, go, s, openTx, txModal, cloud } = useApp();
+  const [demo, setDemo] = useState(false);
+  useEffect(() => setDemo(isDemoMode()), []);
   const isMember = cloud.workspace?.role === "member";
   const MEMBER_VIEWS = ["tong-quan", "giao-dich", "dong-bo"];
   /** Tài khoản con chỉ thấy: Tổng quan, Giao dịch, Đồng bộ. Mục Thành viên chỉ hiện khi chủ đã đăng nhập đồng bộ. */
@@ -101,13 +105,22 @@ function Shell() {
                   <span className="font-semibold underline">Xem và duyệt</span>
                 </button>
               )}
-              {view !== "dong-bo" && !cloud.user && cloud.authReady && (
+              {!demo && view !== "dong-bo" && !cloud.user && cloud.authReady && (
                 <button type="button" onClick={() => go("dong-bo")} className="mb-5 flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg border border-line-light bg-surface px-3.5 py-2.5 text-left text-[13px] text-fg-2">
                   <span>📵 <b>Dữ liệu chỉ lưu trên thiết bị này.</b> Điện thoại và máy tính khác sẽ không thấy dữ liệu bạn nhập ở đây{cloud.configured ? ". Đăng nhập để đồng bộ." : ". Cần bật đồng bộ (xem hướng dẫn)."}</span>
                   <span className="font-semibold text-accent">{cloud.configured ? "Đăng nhập" : "Cách bật đồng bộ"}</span>
                 </button>
               )}
-              {s.hasSamples && view !== "du-lieu" && !cloud.user && (
+              {demo && (
+                <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-[13px] font-medium text-fg-2">
+                  <span>🧪 <b>Chế độ xem thử:</b> dữ liệu giả lập thu chi cả năm 2026, lưu riêng trên trình duyệt này, không đồng bộ và không ảnh hưởng dữ liệu thật của bạn.</span>
+                  <span className="flex gap-2">
+                    {process.env.NEXT_PUBLIC_STATIC_PREVIEW !== "1" && <a href="/ung-dung" className="rounded-lg border border-line bg-surface px-3 py-1 text-xs font-semibold text-fg no-underline">Thoát chế độ xem thử</a>}
+                    <Button onClick={s.restoreSamples} className="!py-1 text-xs">Nạp lại dữ liệu demo</Button>
+                  </span>
+                </div>
+              )}
+              {!demo && s.hasSamples && view !== "du-lieu" && !cloud.user && (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-light bg-accent-soft px-3.5 py-2.5 text-[13px] font-medium text-fg-2">
                   <span>📌 Đang hiển thị dữ liệu mẫu. Thêm giao dịch đầu tiên của bạn, dữ liệu mẫu sẽ tự biến mất.</span>
                   <Button onClick={s.clearSamples} className="!py-1 text-xs">Xóa dữ liệu mẫu</Button>

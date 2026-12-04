@@ -1,6 +1,7 @@
 import { SyncEngine, emptyStore, type Handlers, type Snapshot, type SyncInfo } from "../lib/cloud/engine";
 import { applyChange } from "../lib/cloud/apply";
 import { mergeBundle, parseBundle, toBundleJson } from "../lib/exchange";
+import { insights } from "../lib/stats";
 import { budgetRows, compare, hasPlan, monthlyPlanVsActual, periodPlan, planFor, planTotal } from "../lib/budget";
 import type { Store, Transaction } from "../lib/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -173,6 +174,14 @@ const tx = (id: string, amount: number, extra: Partial<Transaction> = {}): Trans
   const back = parseBundle(toBundleJson(A.store));
   ok(!!back && back.budgets["di_lai@2026-05"] === 777 && back.budgets["di_lai@2026-06"] === 0, "sao lưu và khôi phục giữ nguyên kế hoạch riêng từng tháng");
 
+
+  console.log("5b. Dự báo chi cả tháng không vọt lên vì khoản cố định đầu tháng");
+  {
+    const mt = (id: string, amount: number, tags: string[], date: string): Transaction => ({ id, type: "expense", amount, category: "an_uong", date, note: "", account: "", payee: "", tags });
+    const fx = insights([mt("f1", 6_000_000, ["cố định"], "2026-12-01"), mt("f2", 300_000, [], "2026-12-02"), mt("f3", 300_000, [], "2026-12-04")], { year: 2026, month: 12 }, new Date(2026, 11, 4));
+    ok(fx.forecast !== null && Math.round(fx.forecast) === 10_650_000, "dự báo = đã chi + chi thay đổi bình quân ngày × số ngày còn lại (≈ 10,65 triệu, không phải 52 triệu)");
+    ok(insights([], { year: 2026, month: 12 }, new Date(2026, 11, 2)).forecast === null, "mới 2 ngày đầu tháng: chưa đủ dữ liệu để dự báo");
+  }
 
   console.log("6. Không lặp vô hạn (echo)");
   const before = srv.upsertCalls;

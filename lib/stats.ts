@@ -20,6 +20,9 @@ export function insights(tx: Transaction[], period: Period, now = new Date()): I
     byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
     if (!biggest || t.amount > biggest.amount) biggest = t;
   }
+  // Dự báo: khoản cố định (nhãn "cố định", ví dụ tiền nhà) đã tính đủ một lần, chỉ ngoại suy phần chi thay đổi,
+  // để đầu tháng có khoản tiền nhà lớn không làm dự báo vọt lên.
+  const variable = tx.reduce((a, t) => a + (t.type === "expense" && !t.tags.includes("cố định") ? t.amount : 0), 0);
   const top = [...byCat.entries()].sort((a, b) => b[1] - a[1])[0];
   const isCurrentMonth = period.month === now.getMonth() + 1 && period.year === now.getFullYear();
   return {
@@ -27,7 +30,7 @@ export function insights(tx: Transaction[], period: Period, now = new Date()): I
     avgDaily: exp / days,
     topCategory: top ? { ...catInfo(top[0]), amount: top[1], pct: exp ? (top[1] / exp) * 100 : 0 } : null,
     biggest,
-    forecast: isCurrentMonth ? (exp / days) * daysInMonth(period.year, period.month) : null,
+    forecast: isCurrentMonth && days >= 3 ? exp + (variable / days) * (daysInMonth(period.year, period.month) - days) : null,
   };
 }
 

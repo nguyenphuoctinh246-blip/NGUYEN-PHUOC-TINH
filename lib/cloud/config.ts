@@ -7,6 +7,8 @@ const ENV_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 /** Bản xem trước một file không kết nối được ra ngoài nên tắt phần nhập cấu hình */
 export const runtimeConfigAllowed = process.env.NEXT_PUBLIC_STATIC_PREVIEW !== "1";
 
+import { isDemoMode } from "../demo";
+
 const STORE_KEY = "vn_cloud_config";
 
 export interface CloudConfig { url: string; key: string; source: "env" | "device" }
@@ -20,6 +22,7 @@ export function normalizeUrl(u: string): string {
 
 /** Cấu hình nhập trong ứng dụng được ưu tiên hơn biến môi trường, để sửa được khi biến môi trường bị sai */
 export function getCloudConfig(): CloudConfig | null {
+  if (isDemoMode()) return null; // chế độ xem thử: tắt hoàn toàn đồng bộ
   if (runtimeConfigAllowed && typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem(STORE_KEY);

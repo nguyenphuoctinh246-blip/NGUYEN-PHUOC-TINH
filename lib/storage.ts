@@ -2,8 +2,10 @@ import type { Store, Transaction } from "./types";
 import { DEFAULT_ACCOUNTS } from "./accounts";
 import { DEFAULT_CATEGORIES } from "./categories";
 import { DEFAULT_BUDGETS, getSamples } from "./samples";
+import { DEMO_STORAGE_KEY, demoStore2026, isDemoMode } from "./demo";
 
-const KEY = "vn_expense_v3";
+const REAL_KEY = "vn_expense_v3";
+const storeKey = () => (isDemoMode() ? DEMO_STORAGE_KEY : REAL_KEY);
 const OLD_KEY = "vn_expense_v2";
 
 /** Bổ sung các trường mới cho giao dịch cũ */
@@ -23,13 +25,15 @@ export function normalizeTx(raw: Partial<Transaction>): Transaction {
 }
 
 export function sampleStore(): Store {
+  if (isDemoMode()) return demoStore2026();
   const s = getSamples();
   return { tx: s.tx, accounts: DEFAULT_ACCOUNTS, budgets: DEFAULT_BUDGETS, goals: s.goals, categories: DEFAULT_CATEGORIES };
 }
 
 export function loadStore(): Store {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(storeKey());
+    if (!raw && isDemoMode()) return demoStore2026();
     if (raw) {
       const d = JSON.parse(raw) as Partial<Store>;
       return {
@@ -55,7 +59,7 @@ export function loadStore(): Store {
 
 export function saveStore(s: Store): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(storeKey(), JSON.stringify(s));
   } catch {
     /* không lưu được (chế độ riêng tư, hết dung lượng) */
   }
