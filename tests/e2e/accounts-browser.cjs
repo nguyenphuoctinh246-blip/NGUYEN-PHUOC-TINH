@@ -1,6 +1,7 @@
 // Kiểm thử trình duyệt thật: chủ tạo tài khoản thành viên (tên đăng nhập + mật khẩu) ngay trong ứng dụng,
 // thành viên đăng nhập máy khác, số liệu gom về máy chủ, tổng hợp theo người, đặt lại và đổi mật khẩu.
 const { chromium, devices } = require('playwright');
+const { navTo, navLabelsOf } = require('./helpers.cjs');
 
 const APP = (process.env.APP_URL || 'http://localhost:3106') + '/ung-dung';
 let fails = 0;
@@ -22,8 +23,8 @@ async function until(fn, ms = 25000, step = 500) { const t = Date.now(); while (
   const M = await open('Thành viên', { ...devices['iPhone 13'] });
   const M2 = await open('Thành viên (máy khác)', { ...devices['iPhone 15'] });
   const body = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-  const nav = async (p, label) => { const vp = p.viewportSize().width; await p.click(vp >= 1024 ? `aside button:has-text("${label}")` : `header nav button:has-text("${label}")`); await sleep(350); };
-  const navLabels = async (p) => (await p.locator(p.viewportSize().width >= 1024 ? 'aside nav button' : 'header nav button').allInnerTexts()).map((x) => x.trim());
+  const nav = (p, label) => navTo(p, label);
+  const navLabels = (p) => navLabelsOf(p);
   const add = async (p, amount, payee) => {
     await p.click(p.viewportSize().width >= 1024 ? 'header button:has-text("Thêm giao dịch")' : 'button[aria-label="Thêm giao dịch"]');
     await p.fill('#tx-amount', String(amount)); await p.fill('#tx-payee', payee);

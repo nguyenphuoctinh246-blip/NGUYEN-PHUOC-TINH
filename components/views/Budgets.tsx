@@ -4,7 +4,7 @@ import { useState } from "react";
 import { budgetRows, planFor, planTotal, statusTone, ymKey, type BudgetStatus } from "@/lib/budget";
 import { catInfo, catList, tint, catColor } from "@/lib/categories";
 import { fmt } from "@/lib/format";
-import { periodLabel, totals } from "@/lib/period";
+import { periodLabel, periodProgress, totals } from "@/lib/period";
 import type { TxType } from "@/lib/types";
 import { useApp } from "../app/AppContext";
 import { Button, Card, Pill, Progress } from "../ui";
@@ -38,7 +38,7 @@ const INC_STATUS: Record<BudgetStatus, { label: string; tone: "income" | "warn" 
   ok: { label: "Đạt kế hoạch", tone: "income" }, warn: { label: "Gần đạt", tone: "warn" }, over: { label: "Chưa đạt", tone: "muted" },
 };
 
-function Tile({ label, plan, actual, tone, type }: { label: string; plan: number; actual: number; tone: string; type: TxType }) {
+function Tile({ label, plan, actual, tone, type, marker }: { label: string; plan: number; actual: number; tone: string; type: TxType; marker?: number | null }) {
   const pct = plan > 0 ? (actual / plan) * 100 : 0;
   const bar = type === "expense" ? (pct > 100 ? "expense" : pct >= 80 ? "warn" : "income") : pct >= 100 ? "income" : pct >= 80 ? "warn" : "accent";
   return (
@@ -46,7 +46,7 @@ function Tile({ label, plan, actual, tone, type }: { label: string; plan: number
       <div className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">{label}</div>
       <div className={`mt-1 font-mono text-xl font-bold ${tone}`}>{fmt(plan)}đ</div>
       <div className="mt-1 text-xs text-muted">Thực hiện <b className="font-mono font-semibold text-fg">{fmt(actual)}đ</b>{plan > 0 && <> · {pct.toFixed(0)}%</>}</div>
-      {plan > 0 && <div className="mt-2"><Progress pct={pct} tone={bar as "expense"} /></div>}
+      {plan > 0 && <div className="mt-2"><Progress pct={pct} tone={bar as "expense"} marker={marker} /></div>}
     </div>
   );
 }
@@ -68,6 +68,7 @@ export default function Budgets() {
   const statusMap = tab === "expense" ? EXP_STATUS : INC_STATUS;
   const noun = tab === "expense" ? "chi" : "thu";
   const hasAnyPlan = planInc > 0 || planExp > 0;
+  const pace = periodProgress(period);
 
   return (
     <div className="flex flex-col gap-4">
@@ -75,8 +76,8 @@ export default function Budgets() {
         <p className="mt-0 mb-3.5 text-[13px] leading-relaxed text-muted">Đặt <b>thu nhập dự kiến</b> và <b>mức chi</b> mỗi tháng cho từng khoản mục. Có thể điều chỉnh riêng từng tháng ở bảng 12 tháng bên dưới. Báo cáo sẽ so sánh thực hiện với ngân sách tháng và ngân sách năm.</p>
         {!hasAnyPlan && <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">Chưa có kế hoạch nào. Nhập số tiền cho từng khoản mục ở khung bên dưới.</p>}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Tile label={`Thu nhập dự kiến${period.month ? "" : " cả năm"}`} plan={planInc} actual={tot.inc} tone="text-income" type="income" />
-          <Tile label={`Chi tiêu dự kiến${period.month ? "" : " cả năm"}`} plan={planExp} actual={tot.exp} tone="text-expense" type="expense" />
+          <Tile label={`Thu nhập dự kiến${period.month ? "" : " cả năm"}`} plan={planInc} actual={tot.inc} tone="text-income" type="income" marker={pace} />
+          <Tile label={`Chi tiêu dự kiến${period.month ? "" : " cả năm"}`} plan={planExp} actual={tot.exp} tone="text-expense" type="expense" marker={pace} />
           <div className="rounded-xl border border-line-light bg-surface px-4 py-3.5">
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">Tiết kiệm dự kiến</div>
             <div className={`mt-1 font-mono text-xl font-bold ${planInc - planExp >= 0 ? "text-income" : "text-expense"}`}>{planInc - planExp >= 0 ? "+" : "-"}{fmt(Math.abs(planInc - planExp))}đ</div>
@@ -109,7 +110,7 @@ export default function Budgets() {
                     <Pill tone={st.tone}>{st.label}</Pill>
                     {custom && <Pill tone="warn">Tháng này chỉnh riêng</Pill>}
                   </div>
-                  {r.limit > 0 && <Progress pct={r.pct} tone={statusTone(r.status) as "expense"} />}
+                  {r.limit > 0 && <Progress pct={r.pct} tone={statusTone(r.status) as "expense"} marker={pace} />}
                   <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
                     <span>{tab === "expense" ? "Đã chi" : "Đã thu"} <b className="font-mono font-semibold text-fg">{fmt(r.spent)}đ</b>{r.limit > 0 && <> / kế hoạch <b className="font-mono font-semibold text-fg">{fmt(r.limit)}đ</b></>}</span>
                     {r.limit > 0 && (tab === "expense"

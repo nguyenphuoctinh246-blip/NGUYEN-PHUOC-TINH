@@ -79,7 +79,7 @@ async function until(fn, ms = 20000, step = 400) { const t = Date.now(); while (
   await D.click('aside button:has-text("Đồng bộ")'); await sleep(500);
   await D.fill('input[placeholder="Nhập 6 số"]', code); await D.click('li button[type=submit]:has-text("Duyệt")');
   ok(await until(async () => (await P.locator('h2:has-text("Thiết bị này cần được xác nhận")').count()) === 0, 12000), 'điện thoại được vào sau khi nhập mã');
-  await P.click('header nav button:has-text("Giao dịch")');
+  await P.click('nav[data-tabbar] button:has-text("Giao dịch")');
   ok(await until(async () => (await body(P)).includes('Dùng chung'), 10000), 'điện thoại thấy giao dịch nhập từ máy tính (cùng một nguồn dữ liệu)');
 
   console.log('\nLỗi console/trang:', errors.length ? errors : 'không có');

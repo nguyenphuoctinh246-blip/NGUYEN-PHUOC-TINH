@@ -2,6 +2,7 @@
 // Yêu cầu: mock-supabase.cjs đang chạy (cổng 54321) và ứng dụng build với
 //   NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=test  đang chạy ở APP_URL.
 const { chromium, devices } = require('playwright');
+const { navTo, navLabelsOf } = require('./helpers.cjs');
 
 const APP = (process.env.APP_URL || 'http://localhost:3106') + '/ung-dung';
 let fails = 0;
@@ -24,7 +25,7 @@ async function until(fn, ms = 20000, step = 400) { const t = Date.now(); while (
   const T = await open('Máy tính bảng', { viewport: { width: 900, height: 900 }, userAgent: 'Mozilla/5.0 (Linux; Android 13; Tab) Chrome/120 Safari/537.36' });
   const body = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
   const goto = async (p, v) => { await p.goto(`${APP}#${v}`); await sleep(700); };
-  const nav = async (p, label) => { const vp = p.viewportSize().width; await p.click(vp >= 1024 ? `aside button:has-text("${label}")` : `header nav button:has-text("${label}")`); await sleep(300); };
+  const nav = (p, label) => navTo(p, label);
   const add = async (p, amount, payee) => {
     await p.click(p.viewportSize().width >= 1024 ? 'header button:has-text("Thêm giao dịch")' : 'button[aria-label="Thêm giao dịch"]');
     await p.fill('#tx-amount', String(amount)); await p.fill('#tx-payee', payee);

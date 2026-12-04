@@ -36,6 +36,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await nav('Mục tiêu'); ok((await body()).includes('Quỹ khẩn cấp'), 'có mục tiêu tiết kiệm mẫu');
   await nav('Tài khoản'); ok((await body()).includes('Thẻ tín dụng') && (await body()).includes('Sổ tiết kiệm'), 'có đủ 5 tài khoản/ví');
 
+  console.log('1b. Tổng quan bám sát kế hoạch');
+  await nav('Tổng quan'); await p.selectOption('select[aria-label="Tháng"]', String(new Date().getMonth() + 1)); await sleep(600);
+  const hero = (await p.locator('section[aria-label="Bám sát kế hoạch"]').innerText()).replace(/\s+/g, ' ');
+  ok(/Còn có thể chi|Đã vượt ngân sách chi/i.test(hero) && /Đã chi [\d.]+đ \/ kế hoạch [\d.]+đ/.test(hero), 'khối Bám sát kế hoạch hiện còn được chi và đã chi so với kế hoạch');
+  ok(/Còn \d+ ngày: chi tối đa khoảng [\d.]+đ\/ngày/.test(hero) || /Đã vượt/.test(hero), 'báo mỗi ngày còn được chi bao nhiêu');
+  ok(/Đã qua \d+% thời gian/.test(hero) && (await p.locator('section[aria-label="Bám sát kế hoạch"] [data-pace-marker]').count()) >= 1, 'có vạch tiến độ thời gian trên thanh ngân sách');
+  ok(/Thu nhập so với dự kiến/i.test(hero), 'có tiến độ thu nhập so với dự kiến');
+
   console.log('2. Tách biệt với dữ liệu thật và không đồng bộ');
   const keys = await p.evaluate(() => ({ real: localStorage.getItem('vn_expense_v3'), demo: !!localStorage.getItem('vn_expense_demo_2026') }));
   ok(keys.real === null && keys.demo, 'dữ liệu demo lưu ở khóa riêng, khóa dữ liệu thật không bị đụng tới');

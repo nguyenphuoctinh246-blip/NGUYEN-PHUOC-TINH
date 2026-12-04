@@ -2,6 +2,7 @@ import { SyncEngine, emptyStore, type Handlers, type Snapshot, type SyncInfo } f
 import { applyChange } from "../lib/cloud/apply";
 import { mergeBundle, parseBundle, toBundleJson } from "../lib/exchange";
 import { insights } from "../lib/stats";
+import { daysLeftInMonth, periodProgress } from "../lib/period";
 import { budgetRows, compare, hasPlan, monthlyPlanVsActual, periodPlan, planFor, planTotal } from "../lib/budget";
 import type { Store, Transaction } from "../lib/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -181,6 +182,16 @@ const tx = (id: string, amount: number, extra: Partial<Transaction> = {}): Trans
     const fx = insights([mt("f1", 6_000_000, ["cố định"], "2026-12-01"), mt("f2", 300_000, [], "2026-12-02"), mt("f3", 300_000, [], "2026-12-04")], { year: 2026, month: 12 }, new Date(2026, 11, 4));
     ok(fx.forecast !== null && Math.round(fx.forecast) === 10_650_000, "dự báo = đã chi + chi thay đổi bình quân ngày × số ngày còn lại (≈ 10,65 triệu, không phải 52 triệu)");
     ok(insights([], { year: 2026, month: 12 }, new Date(2026, 11, 2)).forecast === null, "mới 2 ngày đầu tháng: chưa đủ dữ liệu để dự báo");
+  }
+
+  console.log("5c. Tiến độ thời gian của kỳ (vạch đã qua X% tháng)");
+  {
+    const d = new Date(2026, 11, 4); // 4/12/2026
+    ok(Math.round(periodProgress({ year: 2026, month: 12 }, d) ?? -1) === 13, "ngày 4/12: đã qua 4/31 ≈ 13% tháng");
+    ok(periodProgress({ year: 2026, month: 11 }, d) === null && periodProgress({ year: 2027, month: 1 }, d) === null, "tháng đã qua hoặc chưa tới: không có vạch");
+    ok(Math.round(periodProgress({ year: 2026, month: 0 }, d) ?? -1) === 93, "cả năm 2026 tới 4/12: ngày thứ 338/365 ≈ 93% năm");
+    ok(periodProgress({ year: 2025, month: 0 }, d) === null, "năm đã qua: không có vạch");
+    ok(daysLeftInMonth({ year: 2026, month: 12 }, d) === 28 && daysLeftInMonth({ year: 2026, month: 11 }, d) === null, "còn 28 ngày kể cả hôm nay; tháng khác: không áp dụng");
   }
 
   console.log("6. Không lặp vô hạn (echo)");

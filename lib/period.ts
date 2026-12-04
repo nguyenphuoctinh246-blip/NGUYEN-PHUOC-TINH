@@ -78,3 +78,21 @@ export function elapsedDays(p: Period, now = new Date()): number {
   }
   return (p.year % 4 === 0 && p.year % 100 !== 0) || p.year % 400 === 0 ? 366 : 365;
 }
+
+/**
+ * Tiến độ thời gian của kỳ đang diễn ra, tính bằng % (null nếu kỳ đã qua hoặc chưa tới).
+ * Dùng để vẽ vạch "đã qua X% tháng" trên thanh ngân sách: thanh chi tiêu vượt vạch nghĩa là đang chi nhanh hơn kế hoạch.
+ */
+export function periodProgress(p: Period, now = new Date()): number | null {
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  if (p.month) return p.year === y && p.month === m ? (now.getDate() / daysInMonth(y, m)) * 100 : null;
+  if (p.year !== y) return null;
+  return Math.min(100, (elapsedDays(p, now) / ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365)) * 100);
+}
+
+/** Số ngày còn lại của tháng đang diễn ra, kể cả hôm nay (null nếu không phải tháng hiện tại) */
+export function daysLeftInMonth(p: Period, now = new Date()): number | null {
+  if (!p.month || p.year !== now.getFullYear() || p.month !== now.getMonth() + 1) return null;
+  return daysInMonth(p.year, p.month) - now.getDate() + 1;
+}

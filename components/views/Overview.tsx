@@ -4,12 +4,13 @@ import { accountBalance } from "@/lib/accounts";
 import { budgetRows, statusTone } from "@/lib/budget";
 import { catColor, catInfo, tint } from "@/lib/categories";
 import { fmt, fmtDate, fmtK, pctChange } from "@/lib/format";
-import { prevLabel, totals } from "@/lib/period";
+import { periodProgress, prevLabel, totals } from "@/lib/period";
 import { insights } from "@/lib/stats";
 import { useApp } from "../app/AppContext";
 import BalanceTrend from "../BalanceTrend";
 import BreakdownChart from "../BreakdownChart";
 import MonthlyChart from "../MonthlyChart";
+import PlanHero from "../PlanHero";
 import { Button, Card, Chip, Empty, Pill, Progress } from "../ui";
 import type { IconName } from "../Icon";
 
@@ -42,7 +43,8 @@ export default function Overview() {
   const ins = insights(inView, period);
   const netWorth = s.accounts.reduce((a, x) => a + accountBalance(x, s.tx), 0);
   const pl = prevLabel(period);
-  const budgets = budgetRows(s.budgets, inView, period, "expense").filter((r) => r.status !== "none").slice(0, 5);
+  const budgets = budgetRows(s.budgets, inView, period, "expense").filter((r) => r.status !== "none").slice(0, 6);
+  const pace = periodProgress(period);
   const over = budgetRows(s.budgets, inView, period, "expense").filter((r) => r.status === "over");
   const recent = [...inView].sort((a, b) => b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1)).slice(0, 6);
   const latest = s.tx.reduce<string | null>((m, x) => (!m || x.date > m ? x.date : m), null);
@@ -65,6 +67,8 @@ export default function Overview() {
         </button>
       )}
 
+      <PlanHero budgets={s.budgets} tx={inView} period={period} onPlan={() => go("ngan-sach")} onFocus={() => go("ngan-sach")} />
+
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Chỉ số chính">
         <div className="card relative col-span-2 min-w-0 overflow-hidden border-0 bg-gradient-to-br from-brand-from to-brand-to px-5 py-4 text-white lg:col-span-1">
           <div aria-hidden="true" className="pointer-events-none absolute -top-8 -right-8 size-32 rounded-full bg-white/10" />
@@ -84,7 +88,7 @@ export default function Overview() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <MonthlyChart transactions={s.tx} year={period.year} selectedMonth={period.month} onSelect={(month) => setPeriod({ ...period, month })} />
-        <Card title="Ngân sách" icon="pie" color={4} action={<Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => go("ngan-sach")}>Xem tất cả</Button>}>
+        <Card title="Kế hoạch chi theo khoản mục" icon="pie" color={4} action={<Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => go("ngan-sach")}>Xem tất cả</Button>}>
           {budgets.length === 0 ? <p className="py-6 text-center text-[13px] text-muted">Chưa đặt hạn mức cho danh mục nào.</p> : (
             <ul className="flex flex-col gap-3.5">
               {budgets.map((r) => (
@@ -93,7 +97,7 @@ export default function Overview() {
                     <span className="flex min-w-0 items-center gap-2 truncate font-medium"><span className="flex size-6 shrink-0 items-center justify-center rounded-md text-xs" style={{ background: tint(catColor(r.cat)) }}>{catInfo(r.cat).icon}</span>{catInfo(r.cat).label}</span>
                     <span className="shrink-0 font-mono text-xs text-fg-2">{fmtK(r.spent)} / {fmtK(r.limit)}</span>
                   </div>
-                  <Progress pct={r.pct} tone={statusTone(r.status)} />
+                  <Progress pct={r.pct} tone={statusTone(r.status)} marker={pace} />
                 </li>
               ))}
             </ul>

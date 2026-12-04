@@ -35,6 +35,12 @@ function Shell() {
   const navViews = VIEWS.filter((v) => (isMember ? MEMBER_VIEWS.includes(v.id) : v.id !== "thanh-vien" || !!cloud.user));
   const shown = navViews.some((v) => v.id === view) ? view : "tong-quan";
   const current = VIEWS.find((v) => v.id === shown)!;
+  /** Điện thoại: thanh điều hướng dưới màn hình với các mục chính; mục còn lại nằm trong "Khác" */
+  const TAB_MAIN = ["tong-quan", "giao-dich", "ngan-sach", "bao-cao"];
+  const tabViews = navViews.filter((v) => TAB_MAIN.includes(v.id));
+  const moreViews = navViews.filter((v) => !TAB_MAIN.includes(v.id));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = moreViews.some((v) => v.id === shown);
   const gated = !!cloud.user && cloud.device.status !== "approved";
   const showPeriod = !gated && view !== "thanh-vien" && view !== "tai-khoan" && view !== "du-lieu" && view !== "muc-tieu" && view !== "danh-muc" && view !== "dong-bo";
 
@@ -77,20 +83,9 @@ function Shell() {
               {!gated && <Button variant="primary" onClick={() => openTx(null)} className="max-lg:hidden !h-9 !border-0 !bg-gradient-to-r !from-brand-from !to-brand-to"><Icon name="plus" className="size-4" />Thêm giao dịch</Button>}
             </div>
           </div>
-          <nav aria-label="Chức năng" className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
-            {navViews.map((v) => {
-              const active = v.id === shown;
-              return (
-                <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={active ? "page" : undefined}
-                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold ${active ? "border-accent bg-accent text-white" : "border-line bg-surface text-fg-2"}`}>
-                  <span style={{ color: active ? "inherit" : `var(--cat-${v.color})` }}><Icon name={v.icon} className="size-3.5" /></span>{v.label}
-                </button>
-              );
-            })}
-          </nav>
         </header>
 
-        <main className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6">
+        <main className="mx-auto max-w-[1100px] px-4 py-6 pb-32 sm:px-6 lg:pb-6">
           {!s.ready ? <Skeleton /> : gated ? <DeviceGate /> : (
             <>
               {cloud.notice && (
@@ -112,8 +107,8 @@ function Shell() {
                 </button>
               )}
               {demo && (
-                <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-[13px] font-medium text-fg-2">
-                  <span>🧪 <b>Chế độ xem thử:</b> dữ liệu giả lập thu chi cả năm 2026, lưu riêng trên trình duyệt này, không đồng bộ và không ảnh hưởng dữ liệu thật của bạn.</span>
+                <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] font-medium text-fg-2 sm:px-3.5 sm:py-2.5 sm:text-[13px]">
+                  <span>🧪 <b>Chế độ xem thử</b><span className="hidden sm:inline">: dữ liệu giả lập thu chi cả năm 2026, lưu riêng trên trình duyệt này, không đồng bộ và không ảnh hưởng dữ liệu thật của bạn.</span><span className="sm:hidden"> · dữ liệu giả lập 2026, không đồng bộ</span></span>
                   <span className="flex gap-2">
                     {process.env.NEXT_PUBLIC_STATIC_PREVIEW !== "1" && <a href="/ung-dung" className="rounded-lg border border-line bg-surface px-3 py-1 text-xs font-semibold text-fg no-underline">Thoát chế độ xem thử</a>}
                     <Button onClick={s.restoreSamples} className="!py-1 text-xs">Nạp lại dữ liệu demo</Button>
@@ -140,9 +135,49 @@ function Shell() {
           )}
         </main>
       </div>
+      <nav data-tabbar aria-label="Chức năng" className="fixed inset-x-0 bottom-0 z-40 border-t border-line-light bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-[560px] items-stretch justify-around px-1">
+          {tabViews.map((v) => {
+            const active = v.id === shown;
+            return (
+              <button key={v.id} type="button" onClick={() => { setMoreOpen(false); go(v.id); }} aria-current={active ? "page" : undefined}
+                className={`flex min-h-[58px] flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 border-none bg-transparent px-1 text-[11px] font-semibold ${active ? "text-accent" : "text-muted"}`}>
+                <span className="flex h-6 w-11 items-center justify-center rounded-full" style={active ? { background: `color-mix(in srgb, var(--cat-${v.color}) 18%, transparent)`, color: `var(--cat-${v.color})` } : undefined}><Icon name={v.icon} className="size-[18px]" /></span>
+                {v.label}
+              </button>
+            );
+          })}
+          {moreViews.length > 0 && (
+            <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-current={moreActive ? "page" : undefined}
+              className={`flex min-h-[58px] flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 border-none bg-transparent px-1 text-[11px] font-semibold ${moreActive ? "text-accent" : "text-muted"}`}>
+              <span className="flex h-6 w-11 items-center justify-center rounded-full text-[18px] leading-none">{moreActive ? <Icon name={current.icon} className="size-[18px]" /> : "☰"}</span>
+              {moreActive ? current.label : "Khác"}
+            </button>
+          )}
+        </div>
+      </nav>
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Các mục khác">
+          <button type="button" aria-label="Đóng" onClick={() => setMoreOpen(false)} className="absolute inset-0 cursor-default border-none bg-black/40" />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-line-light bg-surface px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-pop">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
+            <div className="mb-2 flex items-center justify-between"><span className="text-[13px] font-bold">Các mục khác</span><ThemeToggle /></div>
+            <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+              {moreViews.map((v) => (
+                <li key={v.id}>
+                  <button type="button" onClick={() => { setMoreOpen(false); go(v.id); }} aria-current={v.id === shown ? "page" : undefined}
+                    className={`flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-[12px] font-semibold ${v.id === shown ? "border-accent bg-accent-soft text-accent" : "border-line-light bg-surface-alt text-fg-2"}`}>
+                    <span style={{ color: `var(--cat-${v.color})` }}><Icon name={v.icon} className="size-5" /></span>{v.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
       {!gated && <button type="button" onClick={() => openTx(null)} aria-label="Thêm giao dịch"
-        className="fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 flex h-12 cursor-pointer items-center gap-2 rounded-full border-none bg-gradient-to-r from-brand-from to-brand-to px-5 text-sm font-semibold text-white shadow-pop lg:hidden">
-        <Icon name="plus" className="size-5" />Thêm
+        className="fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-40 flex size-14 cursor-pointer items-center justify-center rounded-full border-none bg-gradient-to-r from-brand-from to-brand-to p-0 text-white shadow-pop lg:hidden">
+        <Icon name="plus" className="size-6" />
       </button>}
       {txModal.open && !gated && <TxModal />}
       {cloud.recovery && <RecoveryModal codes={cloud.recovery} />}

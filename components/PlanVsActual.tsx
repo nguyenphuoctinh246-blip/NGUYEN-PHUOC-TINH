@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { budgetRows, compare, monthlyPlanVsActual, planTotal } from "@/lib/budget";
 import { catInfo, catList } from "@/lib/categories";
 import { fmt, fmtK } from "@/lib/format";
-import { inPeriod, totals, type Period } from "@/lib/period";
+import { inPeriod, periodProgress, totals, type Period } from "@/lib/period";
 import type { Transaction, TxType } from "@/lib/types";
 import { Card, Progress } from "./ui";
 
@@ -19,7 +19,7 @@ function verdict(type: TxType, plan: number, actual: number) {
   return pct >= 100 ? { tone: "text-income", bar: "income" as const, text: `Vượt kế hoạch ${fmt(actual - plan)}đ` } : { tone: "text-warn", bar: (pct >= 80 ? "warn" : "accent") as "warn" | "accent", text: `Còn thiếu ${fmt(plan - actual)}đ` };
 }
 
-function Line({ label, type, plan, actual }: { label: string; type: TxType; plan: number; actual: number }) {
+function Line({ label, type, plan, actual, marker }: { label: string; type: TxType; plan: number; actual: number; marker?: number | null }) {
   const c = compare(plan, actual);
   const v = verdict(type, plan, actual);
   return (
@@ -32,7 +32,7 @@ function Line({ label, type, plan, actual }: { label: string; type: TxType; plan
         <span>Kế hoạch <b className="font-mono font-semibold text-fg">{fmt(plan)}đ</b></span>
         <span className="text-right">Thực hiện <b className="font-mono font-semibold text-fg">{fmt(actual)}đ</b></span>
       </div>
-      {plan > 0 && <Progress pct={c.pct ?? 0} tone={v.bar} />}
+      {plan > 0 && <Progress pct={c.pct ?? 0} tone={v.bar} marker={marker} />}
     </div>
   );
 }
@@ -54,8 +54,8 @@ function Block({ title, subtitle, period, tx, budgets }: { title: string; subtit
       {subtitle && <p className="mt-0 mb-2.5 text-xs text-muted">{subtitle}</p>}
       {none && <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-[12px] text-warn">Chưa có kế hoạch cho kỳ này. Vào mục Hoạch định để đặt thu nhập dự kiến và ngân sách chi.</p>}
       <div className="flex flex-col divide-y divide-line-light">
-        <Line label="Thu nhập" type="income" plan={planInc} actual={t.inc} />
-        <Line label="Chi tiêu" type="expense" plan={planExp} actual={t.exp} />
+        <Line label="Thu nhập" type="income" plan={planInc} actual={t.inc} marker={periodProgress(period)} />
+        <Line label="Chi tiêu" type="expense" plan={planExp} actual={t.exp} marker={periodProgress(period)} />
         {balCmp && (
           <div className="py-3 last:pb-0">
             <div className="mb-1 text-[13px] font-semibold">Tiết kiệm (thu − chi)</div>

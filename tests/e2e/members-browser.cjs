@@ -1,6 +1,7 @@
 // Kiểm thử trình duyệt thật: tên đăng nhập (không cần email) + tài khoản con dùng mã mời,
 // máy chủ ghi nhận người nhập, chủ xem được, phân quyền xem, gỡ thành viên.
 const { chromium, devices } = require('playwright');
+const { navTo, navLabelsOf } = require('./helpers.cjs');
 
 const APP = (process.env.APP_URL || 'http://localhost:3106') + '/ung-dung';
 let fails = 0;
@@ -21,13 +22,13 @@ async function until(fn, ms = 25000, step = 500) { const t = Date.now(); while (
   const O = await open('Chủ (máy tính)', { viewport: { width: 1280, height: 900 } });
   const M = await open('Tài khoản con (điện thoại)', { ...devices['iPhone 13'] });
   const body = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-  const nav = async (p, label) => { const vp = p.viewportSize().width; await p.click(vp >= 1024 ? `aside button:has-text("${label}")` : `header nav button:has-text("${label}")`); await sleep(350); };
+  const nav = (p, label) => navTo(p, label);
   const add = async (p, amount, payee) => {
     await p.click(p.viewportSize().width >= 1024 ? 'header button:has-text("Thêm giao dịch")' : 'button[aria-label="Thêm giao dịch"]');
     await p.fill('#tx-amount', String(amount)); await p.fill('#tx-payee', payee);
     await p.click('[role=dialog] button:has-text("Lưu"):not(:has-text("thêm tiếp"))'); await sleep(500);
   };
-  const navLabels = async (p) => (await p.locator(p.viewportSize().width >= 1024 ? 'aside nav button' : 'header nav button').allInnerTexts()).map((x) => x.trim());
+  const navLabels = (p) => navLabelsOf(p);
 
   console.log('1. Chủ tạo tài khoản bằng TÊN ĐĂNG NHẬP (không cần Gmail)');
   await O.goto(APP + '#dong-bo'); await sleep(900);

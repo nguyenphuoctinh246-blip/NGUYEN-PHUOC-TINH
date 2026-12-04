@@ -37,11 +37,18 @@ export function Card({ title, icon, color = 1, action, children, className = "" 
   );
 }
 
-export function Progress({ pct, tone = "accent" }: { pct: number; tone?: "accent" | "income" | "expense" | "warn" | "brand" }) {
+/** `marker`: vị trí (0-100) của vạch tiến độ thời gian, ví dụ "đã qua 13% tháng" */
+export function Progress({ pct, tone = "accent", marker, markerLabel }: { pct: number; tone?: "accent" | "income" | "expense" | "warn" | "brand"; marker?: number | null; markerLabel?: string }) {
   const bg = { accent: "bg-accent", income: "bg-income", expense: "bg-expense", warn: "bg-warn", brand: "bg-gradient-to-r from-brand-from to-income" }[tone];
   return (
-    <div className="h-2 overflow-hidden rounded-full bg-surface-alt" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-full rounded-full transition-[width] duration-500 ease-out ${bg}`} style={{ width: `${Math.min(Math.max(pct, 0), 100)}%` }} />
+    <div className="relative">
+      <div className="h-2 overflow-hidden rounded-full bg-surface-alt" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full rounded-full transition-[width] duration-500 ease-out ${bg}`} style={{ width: `${Math.min(Math.max(pct, 0), 100)}%` }} />
+      </div>
+      {marker != null && marker > 0 && marker < 100 && (
+        <span data-pace-marker title={markerLabel ?? `Đã qua ${Math.round(marker)}% thời gian`} aria-hidden="true"
+          className="pointer-events-none absolute -top-[3px] h-[14px] w-[2px] rounded-full bg-fg/70" style={{ left: `calc(${marker}% - 1px)` }} />
+      )}
     </div>
   );
 }
