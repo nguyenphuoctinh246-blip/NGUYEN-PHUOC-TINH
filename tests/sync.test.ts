@@ -1,6 +1,7 @@
 import { SyncEngine, emptyStore, type Handlers, type Snapshot, type SyncInfo } from "../lib/cloud/engine";
 import { applyChange } from "../lib/cloud/apply";
 import { mergeBundle, parseBundle, toBundleJson } from "../lib/exchange";
+import { budgetRows, compare, hasPlan, monthlyPlanVsActual, periodPlan, planFor, planTotal } from "../lib/budget";
 import type { Store, Transaction } from "../lib/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -141,6 +142,38 @@ const tx = (id: string, amount: number, extra: Partial<Transaction> = {}): Trans
   ok(A.store.budgets.di_lai === 2000000, "A nhận ngân sách mới");
   ok(A.store.categories.some((c) => c.id === "cat_x"), "A nhận danh mục mới");
 
+  console.log("10. Hoạch định ngân sách thu/chi: mặc định, riêng từng tháng, năm");
+  const plan: Record<string, number> = { an_uong: 1000, luong: 20000, "an_uong@2026-02": 1500, "an_uong@2026-03": 0, "luong@2026-12": 25000 };
+  ok(planFor(plan, "an_uong", 2026, 1) === 1000, "tháng không chỉnh riêng dùng mức mặc định");
+  ok(planFor(plan, "an_uong", 2026, 2) === 1500, "tháng có mức riêng dùng mức riêng");
+  ok(planFor(plan, "an_uong", 2026, 3) === 0, "mức riêng bằng 0: tháng đó không dự kiến (không rơi về mặc định)");
+  ok(planFor(plan, "an_uong", 2027, 2) === 1000, "mức riêng của năm 2026 không ảnh hưởng năm 2027");
+  ok(periodPlan(plan, "an_uong", { year: 2026, month: 0 }) === 1000 * 10 + 1500, "ngân sách năm = tổng 12 tháng (10×1000 + 1500 + 0)");
+  ok(periodPlan(plan, "luong", { year: 2026, month: 0 }) === 20000 * 11 + 25000, "thu nhập dự kiến năm tính đúng");
+  ok(planTotal(plan, ["an_uong", "luong"], { year: 2026, month: 2 }) === 21500, "tổng kế hoạch của một tháng cộng nhiều khoản mục");
+  ok(hasPlan(plan, "an_uong") && !hasPlan(plan, "giai_tri") && hasPlan({ "x@2026-01": 5 }, "x"), "nhận biết danh mục có kế hoạch (kể cả chỉ có mức riêng)");
+  const ptx = (id: string, type: "income" | "expense", amount: number, category: string, date: string): Transaction => ({ id, type, amount, category, date, note: "", account: "", payee: "", tags: [] });
+  const ptxs = [ptx("p1", "expense", 1200, "an_uong", "2026-01-05"), ptx("p2", "expense", 1600, "an_uong", "2026-02-09"), ptx("p3", "income", 22000, "luong", "2026-01-31"), ptx("p4", "income", 15000, "luong", "2026-02-28")];
+  const ex = budgetRows(plan, ptxs.filter((t) => t.date.startsWith("2026-01")), { year: 2026, month: 1 }, "expense", ["an_uong"]);
+  ok(ex[0].cat === "an_uong" && ex[0].limit === 1000 && ex[0].spent === 1200 && ex[0].status === "over", "chi vượt kế hoạch tháng 1: trạng thái vượt mức");
+  const inc1 = budgetRows(plan, ptxs.filter((t) => t.date.startsWith("2026-01")), { year: 2026, month: 1 }, "income", ["luong"]);
+  ok(inc1[0].status === "hit", "thu vượt kế hoạch: trạng thái đạt kế hoạch");
+  const inc2 = budgetRows(plan, ptxs.filter((t) => t.date.startsWith("2026-02")), { year: 2026, month: 2 }, "income", ["luong"]);
+  ok(inc2[0].status === "low" && Math.round(inc2[0].pct) === 75, "thu chưa đạt 80% kế hoạch: trạng thái chưa đạt (75%)");
+  const yr = monthlyPlanVsActual(plan, ptxs, 2026, "expense", ["an_uong"]);
+  ok(yr[0].plan === 1000 && yr[0].actual === 1200 && yr[1].plan === 1500 && yr[1].actual === 1600 && yr[2].plan === 0, "so sánh 12 tháng: kế hoạch và thực hiện từng tháng");
+  const cmp = compare(1000, 1200);
+  ok(cmp.diff === 200 && Math.round(cmp.pct ?? 0) === 120 && compare(0, 5).pct === null, "chênh lệch và % hoàn thành (không chia cho 0)");
+
+  console.log("11. Kế hoạch riêng từng tháng (kể cả bằng 0) đồng bộ giữa các máy và qua sao lưu");
+  B.set((s) => ({ ...s, budgets: { ...s.budgets, "di_lai@2026-05": 777, "di_lai@2026-06": 0 } }));
+  await wait(150);
+  ok(A.store.budgets["di_lai@2026-05"] === 777, "máy A nhận kế hoạch riêng tháng 5");
+  ok(A.store.budgets["di_lai@2026-06"] === 0, "máy A nhận mức riêng bằng 0 của tháng 6");
+  const back = parseBundle(toBundleJson(A.store));
+  ok(!!back && back.budgets["di_lai@2026-05"] === 777 && back.budgets["di_lai@2026-06"] === 0, "sao lưu và khôi phục giữ nguyên kế hoạch riêng từng tháng");
+
+
   console.log("6. Không lặp vô hạn (echo)");
   const before = srv.upsertCalls;
   await wait(200);
@@ -271,6 +304,7 @@ const tx = (id: string, amount: number, extra: Partial<Transaction> = {}): Trans
   ok(m1.store.budgets.an_uong === 500 && m1.store.budgets.di_lai === 99, "ngân sách được gộp, mức đã đặt trên máy đích được giữ");
   const m2 = mergeBundle(m1.store, bundle);
   ok(m2.added.tx === 0 && m2.added.goals === 0 && m2.added.categories === 0 && m2.store.tx.length === 2, "nhập lại lần nữa không tạo bản trùng");
+
 
   A.engine.stop(); B.engine.stop(); C.engine.stop(); D.engine.stop();
   console.log(failures ? `\n${failures} kiểm thử THẤT BẠI` : "\nTất cả kiểm thử đạt");

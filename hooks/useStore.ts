@@ -7,6 +7,7 @@ import { DEFAULT_ACCOUNTS } from "@/lib/accounts";
 import { loadStore, sampleStore, saveStore } from "@/lib/storage";
 import { applyChange } from "@/lib/cloud/apply";
 import { mergeBundle, type Bundle } from "@/lib/exchange";
+import { baseCatOf, overrideKey } from "@/lib/budget";
 import type { RemoteChange } from "@/lib/cloud/engine";
 
 const EMPTY: Store = { tx: [], accounts: DEFAULT_ACCOUNTS, budgets: {}, goals: [], categories: DEFAULT_CATEGORIES };
@@ -51,10 +52,28 @@ export function useStore() {
   const updateTx = useCallback((t: Transaction) => commit((s) => ({ ...s, tx: s.tx.map((p) => (p.id === t.id ? { ...t, isSample: undefined } : p)) })), []);
   const removeTx = useCallback((id: string) => commit((s) => ({ ...s, tx: s.tx.filter((t) => t.id !== id) })), []);
 
+  /** Đặt kế hoạch mặc định mỗi tháng của một danh mục (0 = bỏ) */
   const setBudget = useCallback((cat: string, amount: number) => commit((s) => {
     const budgets = { ...s.budgets };
     if (amount > 0) budgets[cat] = amount;
     else delete budgets[cat];
+    return { ...s, budgets };
+  }), []);
+  /**
+   * Đặt kế hoạch riêng cho một tháng. Bằng mức mặc định thì xóa mục riêng; để trống/0 khi đã có mức mặc định
+   * thì lưu 0 (tháng đó không dự kiến); chưa có mức mặc định mà nhập 0 thì không lưu gì.
+   */
+  const setMonthPlan = useCallback((cat: string, year: number, month: number, amount: number) => commit((s) => {
+    const budgets = { ...s.budgets };
+    const k = overrideKey(cat, year, month);
+    const base = budgets[cat] ?? 0;
+    if (amount === base) delete budgets[k]; else budgets[k] = Math.max(0, amount);
+    return { ...s, budgets };
+  }), []);
+  /** Xóa mọi kế hoạch riêng từng tháng của một danh mục trong một năm (quay về mức mặc định) */
+  const clearYearPlan = useCallback((cat: string, year: number) => commit((s) => {
+    const budgets = { ...s.budgets };
+    for (const k of Object.keys(budgets)) if (k.startsWith(`${cat}@${year}-`)) delete budgets[k];
     return { ...s, budgets };
   }), []);
 
@@ -78,7 +97,7 @@ export function useStore() {
   /** Xóa danh mục: chuyển các giao dịch đang dùng sang `moveTo`, bỏ ngân sách của danh mục cũ */
   const removeCategory = useCallback((id: string, moveTo: string) => commit((s) => {
     const budgets = { ...s.budgets };
-    delete budgets[id];
+    for (const k of Object.keys(budgets)) if (baseCatOf(k) === id) delete budgets[k];
     return { ...s, budgets, categories: s.categories.filter((c) => c.id !== id), tx: s.tx.map((t) => (t.category === id ? { ...t, category: moveTo } : t)) };
   }), []);
 
@@ -105,7 +124,7 @@ export function useStore() {
   const applyRemote = useCallback((c: RemoteChange) => commit((s) => applyChange(s, c)), [commit]);
   const resetLocal = useCallback(() => commit(() => sampleStore()), [commit]);
 
-  return { ...store, ready, getStore, replaceAll, applyRemote, resetLocal, hasSamples, addTx, addManyTx, importBundle, updateTx, removeTx, setBudget, saveAccount, removeAccount, saveGoal, removeGoal, saveCategory, removeCategory, restoreDefaultCategories, clearSamples, clearAll, restoreSamples };
+  return { ...store, ready, getStore, replaceAll, applyRemote, resetLocal, hasSamples, addTx, addManyTx, importBundle, updateTx, removeTx, setBudget, setMonthPlan, clearYearPlan, saveAccount, removeAccount, saveGoal, removeGoal, saveCategory, removeCategory, restoreDefaultCategories, clearSamples, clearAll, restoreSamples };
 }
 
 export type StoreApi = ReturnType<typeof useStore>;

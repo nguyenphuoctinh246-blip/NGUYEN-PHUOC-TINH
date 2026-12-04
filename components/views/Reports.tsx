@@ -7,6 +7,7 @@ import BalanceTrend from "../BalanceTrend";
 import BreakdownChart from "../BreakdownChart";
 import MonthlyChart from "../MonthlyChart";
 import MonthlyTable from "../MonthlyTable";
+import PlanVsActual from "../PlanVsActual";
 import { Card } from "../ui";
 
 function RankList({ rows, color }: { rows: { label: string; amount: number }[]; color: string }) {
@@ -37,6 +38,7 @@ export default function Reports() {
     <div className="flex flex-col gap-4">
       <MonthlyChart transactions={s.tx} year={period.year} selectedMonth={period.month} onSelect={select} />
       <MonthlyTable transactions={s.tx} year={period.year} selectedMonth={period.month} onSelect={select} />
+      <PlanVsActual tx={s.tx} budgets={s.budgets} period={period} />
       <div className="grid gap-4 md:grid-cols-2">
         <BreakdownChart transactions={inView} type="expense" />
         <BreakdownChart transactions={inView} type="income" />

@@ -66,7 +66,7 @@ async function until(fn, ms = 25000, step = 500) { const t = Date.now(); while (
   await M.fill('input[aria-label="Mã mời nhận được"]', inviteCode); await M.click('button:has-text("Tham gia")');
   ok(await until(async () => (await navLabels(M)).length === 3, 20000), 'nhập mã đúng: chuyển thành tài khoản con, menu chỉ còn 3 mục');
   const labels = await navLabels(M);
-  ok(labels.some((x) => x.includes('Giao dịch')) && !labels.some((x) => /Danh mục|Ngân sách|Thành viên|Tài khoản|Dữ liệu|Mục tiêu/.test(x)), `tài khoản con chỉ thấy: ${labels.join(', ')}`);
+  ok(labels.some((x) => x.includes('Giao dịch')) && !labels.some((x) => /Danh mục|Hoạch định|Thành viên|Tài khoản|Dữ liệu|Mục tiêu/.test(x)), `tài khoản con chỉ thấy: ${labels.join(', ')}`);
 
   console.log('3b. Tài khoản con chạy thử đồng bộ');
   await nav(M, 'Đồng bộ'); await sleep(500);

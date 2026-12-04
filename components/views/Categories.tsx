@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Category, TxType } from "@/lib/types";
 import { CATEGORY_ICONS, catColor, catList, tint } from "@/lib/categories";
+import { hasPlan } from "@/lib/budget";
 import { newId } from "@/lib/id";
 import { useApp } from "../app/AppContext";
 import Icon from "../Icon";
@@ -64,7 +65,7 @@ function DeleteModal({ cat, count, onClose }: { cat: Category; count: number; on
   const { s } = useApp();
   const others = catList(cat.type).filter((c) => c.id !== cat.id);
   const [target, setTarget] = useState(others[0]?.id ?? "");
-  const hasBudget = !!s.budgets[cat.id];
+  const hasBudget = hasPlan(s.budgets, cat.id);
   return (
     <Modal title="Xóa danh mục" onClose={onClose}>
       <div className="flex flex-col gap-4">
@@ -76,7 +77,7 @@ function DeleteModal({ cat, count, onClose }: { cat: Category; count: number; on
             </select>
           </Field>
         ) : <p className="m-0 text-[13px] text-muted">Chưa có giao dịch nào dùng danh mục này.</p>}
-        {hasBudget && <p className="m-0 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">Hạn mức ngân sách của danh mục này cũng sẽ bị xóa.</p>}
+        {hasBudget && <p className="m-0 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">Kế hoạch ngân sách của danh mục này (mặc định và từng tháng) cũng sẽ bị xóa.</p>}
         <div className="flex justify-end gap-2 border-t border-line-light pt-3.5">
           <Button onClick={onClose}>Hủy</Button>
           <Button variant="danger" disabled={!target} onClick={() => { s.removeCategory(cat.id, target); onClose(); }}>Xóa danh mục</Button>
@@ -101,7 +102,7 @@ function Column({ type, title, color }: { type: TxType; title: string; color: nu
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-xl" style={{ background: tint(catColor(c.id), 18) }}>{c.icon}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold">{c.label}</span>
-              <span className="flex items-center gap-1.5 text-xs text-muted"><span className="size-2 rounded-full" style={{ background: catColor(c.id) }} />{count(c.id)} giao dịch{type === "expense" && s.budgets[c.id] ? " · có ngân sách" : ""}</span>
+              <span className="flex items-center gap-1.5 text-xs text-muted"><span className="size-2 rounded-full" style={{ background: catColor(c.id) }} />{count(c.id)} giao dịch{hasPlan(s.budgets, c.id) ? " · có kế hoạch" : ""}</span>
             </span>
             <button type="button" aria-label={`Sửa ${c.label}`} onClick={() => setEdit({ cat: c })} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent text-muted hover:bg-accent-soft hover:text-accent"><Icon name="edit" className="size-4" /></button>
             <button type="button" aria-label={`Xóa ${c.label}`} disabled={list.length <= 1} title={list.length <= 1 ? "Cần giữ ít nhất một danh mục" : "Xóa danh mục"} onClick={() => setDel(c)} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent text-muted hover:bg-expense-soft hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"><Icon name="trash" className="size-4" /></button>

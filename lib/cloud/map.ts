@@ -37,7 +37,7 @@ export const fromRow = {
   categories: (r: Row): Category => ({ id: str(r.id), label: str(r.label), icon: str(r.icon, "📦"), type: r.type === "income" ? "income" : "expense", color: num(r.color, 1) }),
   budgets: (r: Row): Record<string, number> => {
     const b = (r.budgets ?? {}) as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, num(v)]).filter(([, v]) => (v as number) > 0));
+    return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, num(v)]).filter(([k, v]) => (v as number) > 0 || (/@\d{4}-\d{2}$/.test(k as string) && v === 0)));
   },
 };
 

@@ -2,7 +2,7 @@ import Icon, { type IconName } from "./Icon";
 
 const ITEMS: { icon: IconName; title: string; desc: string; color: number }[] = [
   { icon: "zap", title: "Ghi giao dịch đầy đủ", desc: "Số tiền, danh mục tự tạo, ngày, tài khoản, nơi chi tiêu, nhãn và ghi chú. Gõ nhanh với gợi ý từ những lần trước.", color: 1 },
-  { icon: "pie", title: "Ngân sách theo danh mục", desc: "Đặt hạn mức mỗi tháng, thanh tiến độ đổi màu khi sắp hết hoặc vượt mức, kèm gợi ý quy tắc 50/30/20.", color: 4 },
+  { icon: "pie", title: "Hoạch định ngân sách thu chi", desc: "Lập thu nhập dự kiến và hạn mức chi mỗi tháng cho từng khoản mục, chỉnh riêng từng tháng, báo cáo so thực hiện với ngân sách tháng và năm.", color: 4 },
   { icon: "target", title: "Mục tiêu tiết kiệm", desc: "Đặt số tiền và hạn hoàn thành, ứng dụng tính ra số tiền cần để dành mỗi tháng.", color: 3 },
   { icon: "wallet", title: "Nhiều tài khoản và ví", desc: "Tiền mặt, ngân hàng, ví điện tử, thẻ tín dụng. Xem tổng tài sản ròng và số dư từng tài khoản.", color: 9 },
   { icon: "chart", title: "Báo cáo theo năm, tháng", desc: "Chọn kỳ bất kỳ để xem thu chi, so sánh với kỳ trước, phân bổ danh mục và nơi chi nhiều nhất.", color: 5 },

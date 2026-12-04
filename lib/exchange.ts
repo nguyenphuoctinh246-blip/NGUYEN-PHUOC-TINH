@@ -139,7 +139,7 @@ export function parseBundle(text: string): Bundle | null {
   const tx = arr<Transaction>(o.tx).filter((t) => t && (t.type === "income" || t.type === "expense") && Number(t.amount) >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(String(t.date)) && t.id)
     .map((t) => ({ id: String(t.id), type: t.type, amount: Math.round(Number(t.amount)), category: String(t.category ?? ""), date: String(t.date), note: String(t.note ?? ""), account: String(t.account ?? ""), payee: String(t.payee ?? ""), tags: Array.isArray(t.tags) ? t.tags.map(String) : [] }));
   const budgets: Record<string, number> = {};
-  if (o.budgets && typeof o.budgets === "object") for (const [k, v] of Object.entries(o.budgets as Record<string, unknown>)) if (Number(v) > 0) budgets[k] = Number(v);
+  if (o.budgets && typeof o.budgets === "object") for (const [k, v] of Object.entries(o.budgets as Record<string, unknown>)) if (Number(v) > 0 || (/@\d{4}-\d{2}$/.test(k) && Number(v) === 0)) budgets[k] = Number(v);
   return {
     tx,
     accounts: arr<Account>(o.accounts).filter((a) => a && a.id && a.name),

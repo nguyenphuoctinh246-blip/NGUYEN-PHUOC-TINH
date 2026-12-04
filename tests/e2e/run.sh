@@ -26,6 +26,7 @@ sleep 3
 reset_db; node tests/e2e/devices-browser.cjs
 reset_db; node tests/e2e/members-browser.cjs
 reset_db; node tests/e2e/accounts-browser.cjs
+node tests/e2e/plan-browser.cjs
 reset_db
 pkill -f tests/e2e/mock-supabase || true; sleep 0.5; MOCK_LEGACY=1 node tests/e2e/mock-supabase.cjs > /tmp/mock.log 2>&1 &
 sleep 1; node tests/e2e/schema-help.cjs

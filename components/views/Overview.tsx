@@ -42,8 +42,8 @@ export default function Overview() {
   const ins = insights(inView, period);
   const netWorth = s.accounts.reduce((a, x) => a + accountBalance(x, s.tx), 0);
   const pl = prevLabel(period);
-  const budgets = budgetRows(s.budgets, inView, period.month ? 1 : 12).filter((r) => r.status !== "none").slice(0, 5);
-  const over = budgetRows(s.budgets, inView, period.month ? 1 : 12).filter((r) => r.status === "over");
+  const budgets = budgetRows(s.budgets, inView, period, "expense").filter((r) => r.status !== "none").slice(0, 5);
+  const over = budgetRows(s.budgets, inView, period, "expense").filter((r) => r.status === "over");
   const recent = [...inView].sort((a, b) => b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1)).slice(0, 6);
   const latest = s.tx.reduce<string | null>((m, x) => (!m || x.date > m ? x.date : m), null);
 

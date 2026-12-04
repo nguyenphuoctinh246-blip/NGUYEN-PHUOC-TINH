@@ -10,7 +10,7 @@ import type { IconName } from "../Icon";
 export const VIEWS = [
   { id: "tong-quan", label: "Tổng quan", icon: "home", color: 1 },
   { id: "giao-dich", label: "Giao dịch", icon: "list", color: 7 },
-  { id: "ngan-sach", label: "Ngân sách", icon: "pie", color: 4 },
+  { id: "ngan-sach", label: "Hoạch định", icon: "pie", color: 4 },
   { id: "muc-tieu", label: "Mục tiêu", icon: "target", color: 3 },
   { id: "tai-khoan", label: "Tài khoản", icon: "bank", color: 9 },
   { id: "bao-cao", label: "Báo cáo", icon: "chart", color: 5 },
